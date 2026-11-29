@@ -1,0 +1,177 @@
+import CoreGraphics
+import Foundation
+import Testing
+@testable import MacSimplifyingTweaksCore
+
+@Suite struct FullscreenEventFilterTests {
+    static let ownPID: pid_t = 100
+    static let otherPID: pid_t = 200
+    static let f = FullscreenEventFilter.fKeyCode
+
+    /// The green button of a window that can go full screen, as AppKit reports it.
+    static let fullScreenButton = ElementUnderPointer(
+        role: "AXButton", subrole: "AXFullScreenButton", processID: otherPID,
+        actions: ["AXPress", "AXZoomWindow", "AXShowMenu"])
+    /// The green button of a window that can only zoom.
+    static let zoomButton = ElementUnderPointer(
+        role: "AXButton", subrole: "AXZoomButton", processID: otherPID, actions: ["AXPress", "AXShowMenu"])
+    static let textArea = ElementUnderPointer(role: "AXTextArea", subrole: nil, processID: otherPID)
+
+    private func filter() -> FullscreenEventFilter { FullscreenEventFilter(ownProcessID: Self.ownPID) }
+
+    @Test func aClickOnTheFullScreenButtonBecomesAZoomAndItsReleaseIsDropped() {
+        var filter = filter()
+        #expect(filter.decide(.leftMouseDown([]), element: { Self.fullScreenButton }) == .swallowAndZoom)
+        #expect(filter.decide(.leftMouseUp, element: { nil }) == .swallow)
+        // Only that one release.
+        #expect(filter.decide(.leftMouseUp, element: { nil }) == .pass)
+    }
+
+    @Test func otherClicksGoThrough() {
+        var filter = filter()
+        #expect(filter.decide(.leftMouseDown([]), element: { Self.zoomButton }) == .pass)
+        #expect(filter.decide(.leftMouseUp, element: { nil }) == .pass)
+        #expect(filter.decide(.leftMouseDown([]), element: { Self.textArea }) == .pass)
+        #expect(filter.decide(.leftMouseDown([]), element: { nil }) == .pass)
+        #expect(filter.decide(.leftMouseUp, element: { nil }) == .pass)
+    }
+
+    @Test func optionClickGoesThroughSinceItAlreadyZooms() {
+        var filter = filter()
+        var looked = false
+        #expect(filter.decide(.leftMouseDown([.option]), element: { looked = true; return Self.fullScreenButton }) == .pass)
+        #expect(!looked)
+        #expect(filter.decide(.leftMouseUp, element: { nil }) == .pass)
+    }
+
+    @Test func theAppsOwnWindowsAreLeftAlone() {
+        var filter = filter()
+        var own = Self.fullScreenButton
+        own.processID = Self.ownPID
+        #expect(filter.decide(.leftMouseDown([]), element: { own }) == .pass)
+    }
+
+    @Test func aNewPressForgetsAnUnfinishedClick() {
+        var filter = filter()
+        #expect(filter.decide(.leftMouseDown([]), element: { Self.fullScreenButton }) == .swallowAndZoom)
+        // The release was never seen, say the tap was off for a moment. The next press starts over.
+        #expect(filter.decide(.leftMouseDown([]), element: { Self.textArea }) == .pass)
+        #expect(filter.decide(.leftMouseUp, element: { nil }) == .pass)
+    }
+
+    @Test func keysNeverLookUnderThePointer() {
+        var filter = filter()
+        var looked = false
+        _ = filter.decide(.keyDown(keyCode: Self.f, modifiers: [.control, .command]), element: { looked = true; return nil })
+        _ = filter.decide(.keyUp(keyCode: Self.f), element: { looked = true; return nil })
+        #expect(!looked)
+    }
+
+    @Test(arguments: [
+        Modifiers([.control, .command]),
+        Modifiers([.control, .command, .globe]),
+        Modifiers([.globe]),
+    ])
+    func theFullScreenShortcutsAreDroppedWithTheirRelease(modifiers: Modifiers) {
+        var filter = filter()
+        #expect(filter.decide(.keyDown(keyCode: Self.f, modifiers: modifiers), element: { nil }) == .swallow)
+        // A held key repeats.
+        #expect(filter.decide(.keyDown(keyCode: Self.f, modifiers: modifiers), element: { nil }) == .swallow)
+        #expect(filter.decide(.keyUp(keyCode: Self.f), element: { nil }) == .swallow)
+        #expect(filter.decide(.keyUp(keyCode: Self.f), element: { nil }) == .pass)
+    }
+
+    @Test(arguments: [
+        Modifiers([]),
+        Modifiers([.command]),
+        Modifiers([.shift]),
+        Modifiers([.control]),
+        // Globe-Control-F tiles the window to fill the screen, which is not full screen.
+        Modifiers([.globe, .control]),
+        Modifiers([.control, .command, .shift]),
+        Modifiers([.control, .command, .option]),
+        Modifiers([.globe, .shift]),
+        Modifiers([.globe, .command]),
+    ])
+    func otherFKeysGoThrough(modifiers: Modifiers) {
+        var filter = filter()
+        #expect(filter.decide(.keyDown(keyCode: Self.f, modifiers: modifiers), element: { nil }) == .pass)
+        #expect(filter.decide(.keyUp(keyCode: Self.f), element: { nil }) == .pass)
+    }
+
+    @Test func otherKeysWithTheShortcutsModifiersGoThrough() {
+        var filter = filter()
+        let q: Int64 = 12 // kVK_ANSI_Q: Control-Command-Q locks the screen.
+        #expect(filter.decide(.keyDown(keyCode: q, modifiers: [.control, .command]), element: { nil }) == .pass)
+        #expect(filter.decide(.keyDown(keyCode: q, modifiers: [.globe]), element: { nil }) == .pass)
+    }
+
+    @Test func modifiersAreReadFromQuartzFlags() {
+        let flags: CGEventFlags = [.maskControl, .maskCommand, .maskSecondaryFn, .maskAlphaShift]
+        #expect(Modifiers(flags) == [.control, .command, .globe])
+        #expect(Modifiers(CGEventFlags.maskAlternate) == [.option])
+        #expect(Modifiers(CGEventFlags.maskShift) == [.shift])
+        #expect(Modifiers(CGEventFlags()) == [])
+    }
+
+    @Test func theFullScreenButtonIsKnownByRoleAndSubrole() {
+        #expect(Self.fullScreenButton.isFullScreenButton)
+        #expect(Self.fullScreenButton.canZoom)
+        #expect(!Self.zoomButton.isFullScreenButton)
+        #expect(!Self.zoomButton.canZoom)
+        #expect(!ElementUnderPointer(role: "AXImage", subrole: "AXFullScreenButton", processID: 1).isFullScreenButton)
+    }
+}
+
+@Suite struct FullscreenRestorePolicyTests {
+    @Test func onlyAWindowInFullScreenThatCanLeaveIsRestored() {
+        #expect(FullscreenRestorePolicy.decide(.init(isFullScreen: true, canSetFullScreen: true)) == .restore)
+        #expect(FullscreenRestorePolicy.decide(.init(isFullScreen: true, canSetFullScreen: false)) == .leave)
+        #expect(FullscreenRestorePolicy.decide(.init(isFullScreen: false, canSetFullScreen: true)) == .leave)
+        #expect(FullscreenRestorePolicy.decide(.init(isFullScreen: nil, canSetFullScreen: false)) == .leave)
+    }
+
+    @Test func aWindowThatStaysIsAskedAgainUntilTheWaitsRunOut() {
+        let delays = FullscreenRestorePolicy.checkDelays
+        #expect(delays.count == 3)
+        #expect(FullscreenRestorePolicy.next(afterAttempt: 0, stillFullScreen: false) == .done)
+        #expect(FullscreenRestorePolicy.next(afterAttempt: 0, stillFullScreen: true) == .retry(after: delays[1]))
+        #expect(FullscreenRestorePolicy.next(afterAttempt: 1, stillFullScreen: true) == .retry(after: delays[2]))
+        #expect(FullscreenRestorePolicy.next(afterAttempt: 2, stillFullScreen: true) == .giveUp)
+        #expect(FullscreenRestorePolicy.next(afterAttempt: 2, stillFullScreen: false) == .done)
+    }
+
+    @Test func theWaitsGrowSoASlowTransitionHasTimeToFinish() {
+        let delays = FullscreenRestorePolicy.checkDelays
+        #expect(zip(delays, delays.dropFirst()).allSatisfy { $0 < $1 })
+    }
+}
+
+@Suite struct ZoomGeometryTests {
+    /// A 1440 by 900 main screen with a 24 pt menu bar and a 70 pt Dock at the bottom.
+    static let mainVisible = CGRect(x: 0, y: 70, width: 1440, height: 806)
+    static let mainFrame = CGRect(x: 0, y: 0, width: 1440, height: 900)
+    /// A 1920 by 1080 screen to the right of it, bottoms aligned, no Dock.
+    static let rightFrame = CGRect(x: 1440, y: 0, width: 1920, height: 1080)
+
+    @Test func theVisibleFrameFlipsIntoAccessibilityCoordinates() {
+        let frame = ZoomGeometry.accessibilityFrame(visibleFrame: Self.mainVisible, mainScreenHeight: 900)
+        #expect(frame == CGRect(x: 0, y: 24, width: 1440, height: 806))
+    }
+
+    @Test func aScreenAboveTheMainOneHasANegativeY() {
+        let above = CGRect(x: 0, y: 900, width: 1440, height: 900)
+        #expect(ZoomGeometry.accessibilityFrame(visibleFrame: above, mainScreenHeight: 900).minY == -900)
+    }
+
+    @Test func theScreenHoldingMostOfTheWindowIsChosen() {
+        let screens = [Self.mainFrame, Self.rightFrame]
+        // In Accessibility coordinates the right screen spans y -180 to 900.
+        let mostlyRight = CGRect(x: 1300, y: 100, width: 800, height: 600)
+        #expect(ZoomGeometry.screenIndex(holding: mostlyRight, screenFrames: screens, mainScreenHeight: 900) == 1)
+        let mostlyMain = CGRect(x: 100, y: 100, width: 800, height: 600)
+        #expect(ZoomGeometry.screenIndex(holding: mostlyMain, screenFrames: screens, mainScreenHeight: 900) == 0)
+        let offscreen = CGRect(x: -5000, y: -5000, width: 100, height: 100)
+        #expect(ZoomGeometry.screenIndex(holding: offscreen, screenFrames: screens, mainScreenHeight: 900) == nil)
+    }
+}
