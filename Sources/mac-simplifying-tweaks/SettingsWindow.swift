@@ -58,6 +58,9 @@ struct SettingsRootView: View {
     static let selectedSectionKey = "SettingsSelectedSection"
 
     let model: AppModel
+    /// Stand-in build details for `--render-previews`, so a render never shows this Mac's
+    /// signing team or commit.
+    var previewBuild: BuildInfo?
     @AppStorage(Self.selectedSectionKey) private var section: SettingsSection = .general
     @Environment(\.isRenderingPreview) private var rendering
 
@@ -97,7 +100,12 @@ struct SettingsRootView: View {
         case .general: GeneralSettingsView(updater: model.updater)
         case .tweaks: TweaksSettingsView(controller: model.tweaks)
         case .experiments: ExperimentsSettingsView()
-        case .debugging: DebuggingSettingsView(model: model)
+        case .debugging:
+            if let previewBuild {
+                DebuggingSettingsView(model: model, build: previewBuild)
+            } else {
+                DebuggingSettingsView(model: model)
+            }
         }
     }
 }
@@ -245,7 +253,7 @@ struct ExperimentToggle: View {
 
 struct DebuggingSettingsView: View {
     let model: AppModel
-    private let build = BuildInfo.current()
+    var build = BuildInfo.current()
 
     var body: some View {
         Form {

@@ -8,6 +8,13 @@ public struct BuildInfo: Sendable, Equatable {
     public var commit: String
     public var signing: String
 
+    public init(version: String, build: String, commit: String, signing: String) {
+        self.version = version
+        self.build = build
+        self.commit = commit
+        self.signing = signing
+    }
+
     /// Reads the bundle's Info.plist and code signature. `scripts/bundle.sh` writes the commit
     /// into the `MacSimplifyingTweaksGitCommit` key.
     public static func current(bundle: Bundle = .main) -> BuildInfo {

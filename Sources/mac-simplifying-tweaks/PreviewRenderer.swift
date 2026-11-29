@@ -93,6 +93,9 @@ enum PreviewRenderer {
             }
         }
 
+        let placeholderBuild = BuildInfo(
+            version: "0.1", build: "12", commit: "0a1b2c3", signing: "Signed with a certificate from team TEAM000000")
+
         // Settings, each section, dark. Tweaks also before access is allowed, and light.
         let sample = [
             "Zoomed a window in Safari in place of full screen.",
@@ -110,7 +113,8 @@ enum PreviewRenderer {
             for (look, appearance) in styles {
                 defaults.set(section.rawValue, forKey: SettingsRootView.selectedSectionKey)
                 save("\(name)-\(look)", window(
-                    SettingsRootView(model: settingsModel), size: SettingsRootView.size, defaults: defaults,
+                    SettingsRootView(model: settingsModel, previewBuild: placeholderBuild),
+                    size: SettingsRootView.size, defaults: defaults,
                     appearance: appearance))
             }
         }
@@ -134,6 +138,9 @@ enum PreviewRenderer {
     ) -> NSBitmapImageRep? {
         let root = view
             .environment(\.isRenderingPreview, true)
+            // A window that is never on screen is never key, and controls in a window that is
+            // not key draw without the accent color. Draw them as the frontmost window does.
+            .environment(\.controlActiveState, .key)
             .defaultAppStorage(defaults)
             .frame(width: size?.width, height: size?.height)
             // A real window draws its background behind the content. This one is never on
@@ -142,7 +149,7 @@ enum PreviewRenderer {
         let hosting = NSHostingView(rootView: root)
         let fitted = size ?? hosting.fittingSize
         hosting.frame = CGRect(origin: .zero, size: fitted)
-        let window = NSWindow(
+        let window = RenderWindow(
             contentRect: CGRect(origin: CGPoint(x: -20000, y: -20000), size: fitted),
             styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -157,6 +164,13 @@ enum PreviewRenderer {
         hosting.cacheDisplay(in: hosting.bounds, to: rep)
         window.contentView = nil
         return rep
+    }
+
+    /// A window that says it is key without ever being on screen, so AppKit controls such as
+    /// switches draw in the accent color, as they do in the frontmost window.
+    private final class RenderWindow: NSWindow {
+        override var isKeyWindow: Bool { true }
+        override var isMainWindow: Bool { true }
     }
 
     /// A pure SwiftUI view, drawn with `ImageRenderer`.
