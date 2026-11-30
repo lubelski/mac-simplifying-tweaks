@@ -19,7 +19,26 @@ screen by accident. macOS has no setting for that, so it works in three layers:
 3. A window that goes full screen another way, such as from the View menu or a video's full
    screen button, is brought straight back out.
 
-More simplifications will follow, each one a switch in the same list.
+Four more each change a macOS setting that is easy to change by accident and hard to find
+again. Each starts off, says what the macOS feature does, and changes nothing until you turn
+it on:
+
+- **Keep windows put when you click the desktop**: a click on the desktop picture no longer
+  sweeps every window off the screen (`com.apple.WindowManager`
+  `EnableStandardClickToShowDesktop`).
+- **Keep Stage Manager off**: turns Stage Manager back off within a second if anything turns it
+  on, such as its button in Control Center (`com.apple.WindowManager` `GloballyEnabled`).
+- **Keep the Dock as it is**: locks the Dock's apps, size and position (`com.apple.dock`
+  `contents-immutable`, `size-immutable`, `position-immutable`). The Dock restarts.
+- **Turn off screen corners**: the four Hot Corners do nothing (`com.apple.dock`
+  `wvous-*-corner` and `wvous-*-modifier`). The Dock restarts.
+
+Turning one off puts back each value it found, and deletes a key that was not set. Those
+values are saved in Simpler Mac's own preferences, so a quit, crash or update in between still
+puts back the right ones. Quitting leaves the settings as they are. If you change one of
+these settings yourself while its switch is on, your change wins: the switch turns itself off
+and puts back the other settings it changed. Stage Manager is the exception, since keeping it
+off is the point of that switch. None of the four needs Accessibility access.
 
 ## What it needs
 
@@ -27,8 +46,8 @@ More simplifications will follow, each one a switch in the same list.
 - Accessibility access, in System Settings, Privacy & Security, Accessibility. Settings,
   System Access explains it in plain words, says whether it is given, and lists the steps
   to give it. The app asks for it only when you click **Allow…** there, never at launch.
-  Until then each simplification that needs it shows as waiting, and the menu bar panel
-  sends you to System Access.
+  Until then each simplification that needs it, which today is Block full screen, shows as
+  waiting, and the menu bar panel sends you to System Access. The other four need no access.
 
 The menu bar item is the app icon's switch. It shows on (knob at the right, like the icon)
 while at least one simplification is working, and off (a hollow knob at the left) while
@@ -70,11 +89,14 @@ across the rename:
   the rules each simplification follows, such as which clicks and keys Block full screen
   drops. No UI and no system calls, so it is all tested.
 - `Sources/simpler-mac`: the app. The menu bar panel, Settings, the updater, the drawings
-  for each simplification's picture, and each simplification's system side: event taps and
-  Accessibility calls.
+  for each simplification's picture, and each simplification's system side: event taps,
+  Accessibility calls, `CFPreferences` writes, and restarting the Dock.
 
 To add a simplification, write one type that conforms to `Simplification` in a file of its
-own, and add one line to `SimplificationRegistry`. Its `SimplificationInfo` gives its name,
+own, and add one line to `SimplificationRegistry`. One that only changes macOS settings is a
+`PreferenceChangeSpec` in `SimplerMacCore` (`SettingSimplifications.swift`) and a three-line
+subclass of `PreferenceSimplification` that names it. `PreferenceChanger` holds its rules, with
+tests against a preference store in memory. Its `SimplificationInfo` gives its name,
 sentence, explanation, optional picture (a case of `SimplificationPicture`, drawn in
 `SimplificationPictureView`), and whether it starts on.
 

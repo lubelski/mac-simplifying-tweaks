@@ -21,9 +21,16 @@ final class AppModel {
     /// The running app: the real simplifications, Accessibility access, and preferences.
     static func live() -> AppModel {
         let log = ActivityLog()
-        let context = SimplificationContext(record: { log.record($0) })
+        // A simplification can turn its own switch off, such as when the person changed its
+        // setting in System Settings. The controller is made after the context, so the
+        // context reaches it through this box.
+        let box = ControllerBox()
+        let context = SimplificationContext(
+            record: { log.record($0) },
+            switchOff: { box.controller?.setEnabled($0, false) })
         let controller = SimplificationController(
             simplifications: SimplificationRegistry.makeAll(context: context), permission: SystemAccessibilityPermission())
+        box.controller = controller
         let model = AppModel(simplifications: controller, log: log, updater: AppUpdater())
         model.begin()
         return model
@@ -44,4 +51,10 @@ final class AppModel {
             MainActor.assumeIsolated { self?.simplifications.stopAll() }
         }
     }
+}
+
+/// Holds the controller for the simplifications' context, which is made before it.
+@MainActor
+private final class ControllerBox: Sendable {
+    weak var controller: SimplificationController?
 }

@@ -7,6 +7,10 @@ import SimplerMacCore
 enum SimplificationRegistry {
     @MainActor static let all: [any Simplification.Type] = [
         BlockFullscreenSimplification.self,
+        DesktopClickKeepsWindowsSimplification.self,
+        KeepStageManagerOffSimplification.self,
+        KeepDockAsItIsSimplification.self,
+        TurnOffScreenCornersSimplification.self,
     ]
 
     /// The live simplifications, which act on the Mac once started.

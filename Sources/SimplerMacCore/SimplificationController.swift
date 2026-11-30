@@ -77,12 +77,15 @@ public final class SimplificationController {
     }
 
     /// Flips a simplification's switch, saves it, and starts or stops the simplification to
-    /// match.
+    /// match. Turning a switch from on to off also tells the simplification, after it stops,
+    /// so it can put back a macOS setting it changed.
     public func setEnabled(_ id: String, _ on: Bool) {
-        guard simplifications.contains(where: { $0.info.id == id }) else { return }
+        guard let simplification = simplifications.first(where: { $0.info.id == id }) else { return }
+        let wasOn = isEnabled(id)
         enabled[id] = on
         defaults.set(on, forKey: Self.enabledKey(for: id))
         apply()
+        if wasOn, !on { simplification.switchedOff() }
     }
 
     /// Reads the Accessibility state again and starts or stops simplifications to match. The
