@@ -3,24 +3,57 @@ import SimplerMacCore
 import ServiceManagement
 import SwiftUI
 
-/// The sections of the Settings window, in sidebar order.
+/// A page of the Settings window, as the sidebar lists it.
 ///
-/// Debugging is always last. A new section goes above it, with its view in
-/// `SettingsRootView.detail`. The raw values are stored as the section the window last
-/// showed, so a renamed section's old value falls back to General.
-enum SettingsSection: String, CaseIterable, Identifiable {
+/// The sidebar has three headings: General (General, System Access), Simplifications (one
+/// page for each simplification in `SimplificationRegistry`, in its order), and Other
+/// (Debugging). Debugging is always last. The raw value is stored as the page the window last
+/// showed: a simplification's page is `simplification.<id>`. A stored value that names no page,
+/// such as a simplification that is gone, falls back to General.
+enum SettingsSection: Hashable, Identifiable, RawRepresentable {
     case general
     case systemAccess
-    case simplifications
+    case simplification(String)
     case debugging
+
+    /// The pages under the General heading, in order.
+    static let generalPages: [SettingsSection] = [.general, .systemAccess]
+    /// The pages under the Other heading, in order.
+    static let otherPages: [SettingsSection] = [.debugging]
+
+    private static let simplificationPrefix = "simplification."
+    /// Until Settings had a page for each simplification, they shared one page, stored as
+    /// this. It opens the first simplification's page.
+    static let oldSimplificationsValue = "simplifications"
+
+    init?(rawValue: String) {
+        switch rawValue {
+        case "general": self = .general
+        case "systemAccess": self = .systemAccess
+        case "debugging": self = .debugging
+        default:
+            guard rawValue.hasPrefix(Self.simplificationPrefix) else { return nil }
+            self = .simplification(String(rawValue.dropFirst(Self.simplificationPrefix.count)))
+        }
+    }
+
+    var rawValue: String {
+        switch self {
+        case .general: "general"
+        case .systemAccess: "systemAccess"
+        case .simplification(let id): Self.simplificationPrefix + id
+        case .debugging: "debugging"
+        }
+    }
 
     var id: String { rawValue }
 
+    /// The fixed pages' titles. A simplification's page is titled from its info.
     var title: String {
         switch self {
         case .general: "General"
         case .systemAccess: "System Access"
-        case .simplifications: "Simplifications"
+        case .simplification: "Simplification"
         case .debugging: "Debugging"
         }
     }
@@ -29,8 +62,24 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         switch self {
         case .general: "gearshape"
         case .systemAccess: "hand.raised"
-        case .simplifications: "switch.2"
+        case .simplification: "switch.2"
         case .debugging: "ladybug"
+        }
+    }
+
+    /// The page a stored value opens, given the simplifications there are: General for a value
+    /// that names no page.
+    static func stored(_ value: String, simplifications: [SimplificationInfo]) -> SettingsSection {
+        if value == oldSimplificationsValue, let first = simplifications.first {
+            return .simplification(first.id)
+        }
+        switch SettingsSection(rawValue: value) {
+        case .simplification(let id)? where simplifications.contains(where: { $0.id == id }):
+            return .simplification(id)
+        case .simplification?, nil:
+            return .general
+        case let page?:
+            return page
         }
     }
 }
@@ -52,18 +101,26 @@ extension View {
     }
 }
 
-/// The Settings window's content: a fixed-width sidebar of sections, and the section beside it.
+/// The Settings window's content: a fixed-width sidebar of pages under three headings, and
+/// the page beside it. The window can be resized down to `minimumSize`, and keeps its size.
 struct SettingsRootView: View {
-    static let sidebarWidth: CGFloat = 180
-    static let size = CGSize(width: 720, height: 560)
+    static let sidebarWidth: CGFloat = 210
+    /// The size the window opens at the first time.
+    static let size = CGSize(width: 780, height: 600)
+    /// The smallest the window can be. Every page, pictures included, still fits its width.
+    static let minimumSize = CGSize(width: 640, height: 460)
     static let selectedSectionKey = "SettingsSelectedSection"
 
     let model: AppModel
     /// Stand-in build details for `--render-previews`, so a render never shows this Mac's
     /// signing team or commit.
     var previewBuild: BuildInfo?
-    @AppStorage(Self.selectedSectionKey) private var section: SettingsSection = .general
+    @AppStorage(Self.selectedSectionKey) private var storedSection: String = SettingsSection.general.rawValue
     @Environment(\.isRenderingPreview) private var rendering
+
+    private var section: SettingsSection {
+        SettingsSection.stored(storedSection, simplifications: model.simplifications.infos)
+    }
 
     var body: some View {
         // A plain row rather than a split view, so the sidebar keeps its width: it cannot be
@@ -71,19 +128,23 @@ struct SettingsRootView: View {
         HStack(spacing: 0) {
             List(selection: Binding<SettingsSection?>(
                 get: { rendering ? nil : section },
-                set: { if let new = $0 { section = new } }
+                set: { if let new = $0 { storedSection = new.rawValue } }
             )) {
-                ForEach(SettingsSection.allCases) { item in
-                    // The sidebar draws the selected row's title heavier, which widens it. A
-                    // weight on the title's own Text overrides that, so the row keeps one
-                    // weight across hover and selection.
-                    Label {
-                        Text(item.title).fontWeight(.regular)
-                    } icon: {
-                        Image(systemName: item.symbolName)
+                Section("General") {
+                    ForEach(SettingsSection.generalPages) { page in
+                        row(page, title: page.title, symbolName: page.symbolName)
                     }
-                    .tag(item)
-                    .previewSelection(section == item, rendering: rendering)
+                }
+                Section("Simplifications") {
+                    ForEach(model.simplifications.infos) { info in
+                        row(.simplification(info.id), title: info.shortName, symbolName: info.symbolName,
+                            status: model.simplifications.status(of: info.id))
+                    }
+                }
+                Section("Other") {
+                    ForEach(SettingsSection.otherPages) { page in
+                        row(page, title: page.title, symbolName: page.symbolName)
+                    }
                 }
             }
             .listStyle(.sidebar)
@@ -92,15 +153,60 @@ struct SettingsRootView: View {
             detail
                 .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
         }
-        .frame(width: Self.size.width, height: Self.size.height)
+        .frame(
+            minWidth: Self.minimumSize.width, idealWidth: Self.size.width, maxWidth: .infinity,
+            minHeight: Self.minimumSize.height, idealHeight: Self.size.height, maxHeight: .infinity)
         .standardTitleBar()
+        .resizableWindow(minimumSize: Self.minimumSize, autosaveName: "SimplerMacSettings")
+    }
+
+    /// One sidebar row. A simplification's row says on the right whether its switch is on.
+    private func row(
+        _ page: SettingsSection, title: String, symbolName: String, status: SimplificationStatus? = nil
+    ) -> some View {
+        // The sidebar draws the selected row's title heavier, which widens it. A weight on the
+        // title's own Text overrides that, so the row keeps one weight across hover and
+        // selection.
+        HStack(spacing: 4) {
+            Label {
+                Text(title).fontWeight(.regular)
+            } icon: {
+                Image(systemName: symbolName)
+            }
+            if let status {
+                Spacer(minLength: 4)
+                Text(Self.sidebarWord(status))
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fontWeight(.regular)
+            }
+        }
+        .lineLimit(1)
+        .tag(page)
+        .previewSelection(section == page, rendering: rendering)
+    }
+
+    /// The word beside a simplification in the sidebar.
+    static func sidebarWord(_ status: SimplificationStatus) -> String {
+        switch status {
+        case .off: "Off"
+        case .waitingForPermission: "Waiting"
+        case .on: "On"
+        }
     }
 
     @ViewBuilder private var detail: some View {
         switch section {
         case .general: GeneralSettingsView(updater: model.updater)
         case .systemAccess: SystemAccessSettingsView(controller: model.simplifications)
-        case .simplifications: SimplificationsSettingsView(controller: model.simplifications)
+        case .simplification(let id):
+            if let info = model.simplifications.infos.first(where: { $0.id == id }) {
+                SimplificationPageView(info: info, controller: model.simplifications) {
+                    storedSection = SettingsSection.systemAccess.rawValue
+                }
+                    // A new page starts at its top, not where the last one was scrolled to.
+                    .id(id)
+            }
         case .debugging:
             if let previewBuild {
                 DebuggingSettingsView(model: model, build: previewBuild)
@@ -108,6 +214,57 @@ struct SettingsRootView: View {
                 DebuggingSettingsView(model: model)
             }
         }
+    }
+}
+
+/// Makes the window it sits in resizable down to a minimum size, and keeps its size and place
+/// between openings under `autosaveName`. Its green button zooms the window rather than
+/// taking it into full screen, as Block full screen would have it anyway.
+private struct ResizableWindow: NSViewRepresentable {
+    let minimumSize: CGSize
+    let autosaveName: String
+
+    func makeNSView(context: Context) -> NSView {
+        let view = WindowView()
+        view.minimumSize = minimumSize
+        view.autosaveName = autosaveName
+        return view
+    }
+
+    func updateNSView(_ view: NSView, context: Context) {
+        (view as? WindowView)?.apply()
+    }
+
+    final class WindowView: NSView {
+        var minimumSize: CGSize = .zero
+        var autosaveName = ""
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            apply()
+        }
+
+        func apply() {
+            guard let window else { return }
+            if !window.styleMask.contains(.resizable) { window.styleMask.insert(.resizable) }
+            if window.contentMinSize != minimumSize { window.contentMinSize = minimumSize }
+            if !window.collectionBehavior.contains(.fullScreenNone) {
+                window.collectionBehavior.remove(.fullScreenPrimary)
+                window.collectionBehavior.insert(.fullScreenNone)
+            }
+            // Setting the name puts back the size and place saved under it, so set it once.
+            if window.frameAutosaveName != autosaveName {
+                window.setFrameAutosaveName(autosaveName)
+            }
+        }
+    }
+}
+
+extension View {
+    /// Makes the window resizable down to `minimumSize`, remembering its size. See
+    /// `ResizableWindow`.
+    func resizableWindow(minimumSize: CGSize, autosaveName: String) -> some View {
+        background(ResizableWindow(minimumSize: minimumSize, autosaveName: autosaveName))
     }
 }
 
@@ -179,24 +336,58 @@ struct GeneralSettingsView: View {
     }
 }
 
-/// Every simplification with its switch, what it changes in a few plain sentences, and a
-/// picture where one helps. System access has its own section, System Access.
-struct SimplificationsSettingsView: View {
+/// One simplification's page: its icon, name and sentence beside its switch at the top, then
+/// what it changes in a few plain sentences, and a picture where one helps. System access has
+/// its own page, System Access.
+struct SimplificationPageView: View {
+    let info: SimplificationInfo
     let controller: SimplificationController
+    /// Opens the System Access page.
+    let showSystemAccess: () -> Void
 
     var body: some View {
+        let status = controller.status(of: info.id)
         Form {
             Section {
-                ForEach(controller.infos) { info in
-                    SimplificationRow(info: info, controller: controller, showsExplanation: true)
+                HStack(alignment: .center, spacing: 12) {
+                    Image(systemName: info.symbolName)
+                        .font(.system(size: 20))
+                        .foregroundStyle(.white)
+                        .frame(width: 40, height: 40)
+                        .background(RoundedRectangle(cornerRadius: 9).fill(Color.accentColor.gradient))
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(info.name)
+                            .font(.title3.weight(.semibold))
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text(info.summary)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 8)
+                    Toggle(info.name, isOn: Binding(
+                        get: { controller.isEnabled(info.id) },
+                        set: { controller.setEnabled(info.id, $0) }))
+                        .toggleStyle(.switch)
+                        .labelsHidden()
+                }
+                .padding(.vertical, 4)
+                if status == .waitingForPermission {
+                    HStack {
+                        Label("Waiting for your permission", systemImage: "hourglass")
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Button("Show Me How…", action: showSystemAccess)
+                    }
+                }
+            }
+            Section {
+                Text(info.explanation)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let picture = info.picture {
+                    SimplificationPictureView(picture: picture)
                         .padding(.vertical, 6)
                 }
-            } header: {
-                Text("Each switch changes one thing about how your Mac behaves. Turn one on to use it, or off to have your Mac behave as it usually does.")
-                    .font(.body)
-                    .foregroundStyle(.secondary)
-                    .textCase(nil)
-                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .formStyle(.grouped)

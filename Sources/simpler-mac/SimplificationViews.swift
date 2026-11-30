@@ -3,47 +3,35 @@ import SimplerMacCore
 import SwiftUI
 
 /// One simplification: its name, its sentence, its switch, and a word when it waits for
-/// system access. The menu panel lists simplifications with this row as it is. Settings,
-/// Simplifications lists them with the same row, with the explanation and picture below.
+/// system access, as the menu panel lists it. Settings gives each simplification a page of its
+/// own (`SimplificationPageView`).
 struct SimplificationRow: View {
     let info: SimplificationInfo
     let controller: SimplificationController
-    /// Shows the explanation and the picture under the sentence, in Settings.
-    var showsExplanation = false
 
     var body: some View {
         let status = controller.status(of: info.id)
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .top, spacing: 12) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(info.name)
-                        .font(.body.weight(.semibold))
-                    Text(info.summary)
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if status == .waitingForPermission {
-                        Label("Waiting for permission", systemImage: "hourglass")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .padding(.top, 2)
-                    }
-                }
-                Spacer(minLength: 8)
-                Toggle(info.name, isOn: Binding(
-                    get: { controller.isEnabled(info.id) },
-                    set: { controller.setEnabled(info.id, $0) }))
-                    .toggleStyle(.switch)
-                    .labelsHidden()
-            }
-            if showsExplanation {
-                Text(info.explanation)
+        HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(info.name)
+                    .font(.body.weight(.semibold))
+                Text(info.summary)
                     .font(.callout)
+                    .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                if let picture = info.picture {
-                    SimplificationPictureView(picture: picture)
+                if status == .waitingForPermission {
+                    Label("Waiting for permission", systemImage: "hourglass")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .padding(.top, 2)
                 }
             }
+            Spacer(minLength: 8)
+            Toggle(info.name, isOn: Binding(
+                get: { controller.isEnabled(info.id) },
+                set: { controller.setEnabled(info.id, $0) }))
+                .toggleStyle(.switch)
+                .labelsHidden()
         }
     }
 }

@@ -16,6 +16,8 @@ extension PreferenceChangeSpec {
         info: SimplificationInfo(
             id: "desktop-click-keeps-windows",
             name: "Keep windows put when you click the desktop",
+            shortName: "Desktop clicks",
+            symbolName: "cursorarrow.click",
             summary: "Stops a click on the desktop picture from sweeping every window off the screen.",
             explanation: """
                 Before, a click on an empty part of the desktop pushed every open window to the \
@@ -38,6 +40,8 @@ extension PreferenceChangeSpec {
         info: SimplificationInfo(
             id: "keep-stage-manager-off",
             name: "Keep Stage Manager off",
+            shortName: "Stage Manager",
+            symbolName: "squares.leading.rectangle",
             summary: "Stops Stage Manager from turning on and shrinking your windows into a strip at the side.",
             explanation: """
                 Stage Manager shows one app in the middle of the screen and shrinks the others \
@@ -61,6 +65,8 @@ extension PreferenceChangeSpec {
         info: SimplificationInfo(
             id: "keep-dock-as-it-is",
             name: "Keep the Dock as it is",
+            shortName: "Dock",
+            symbolName: "dock.rectangle",
             summary: "Stops apps from being dragged out of the Dock, and the Dock from being resized or moved.",
             explanation: """
                 Before, an app dragged out of the Dock disappeared from it, and a drag on the \
@@ -87,6 +93,8 @@ extension PreferenceChangeSpec {
         info: SimplificationInfo(
             id: "turn-off-screen-corners",
             name: "Turn off screen corners",
+            shortName: "Screen corners",
+            symbolName: "rectangle.inset.topleft.filled",
             summary: "Stops the screen from changing when the pointer goes into a corner.",
             explanation: """
                 macOS can do something when the pointer reaches a corner of the screen, such as \

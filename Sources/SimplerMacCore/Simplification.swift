@@ -8,6 +8,13 @@ public struct SimplificationInfo: Sendable, Equatable, Identifiable {
     public let id: String
     /// A short name, such as "Block full screen".
     public let name: String
+    /// A word or two for the Settings sidebar, where a long name does not fit, such as
+    /// "Desktop clicks" for "Keep windows put when you click the desktop". The name when not
+    /// given.
+    public let shortName: String
+    /// The SF Symbol beside the short name in the Settings sidebar and at the top of the
+    /// simplification's page.
+    public let symbolName: String
     /// One sentence a person who is not technical understands.
     public let summary: String
     /// Two or three plain sentences: what used to happen, what happens now, and how to get
@@ -24,11 +31,14 @@ public struct SimplificationInfo: Sendable, Equatable, Identifiable {
     public let isOnByDefault: Bool
 
     public init(
-        id: String, name: String, summary: String, explanation: String,
+        id: String, name: String, shortName: String? = nil, symbolName: String = "switch.2",
+        summary: String, explanation: String,
         picture: SimplificationPicture? = nil, needsAccessibility: Bool, isOnByDefault: Bool
     ) {
         self.id = id
         self.name = name
+        self.shortName = shortName ?? name
+        self.symbolName = symbolName
         self.summary = summary
         self.explanation = explanation
         self.picture = picture

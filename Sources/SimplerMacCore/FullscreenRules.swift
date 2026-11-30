@@ -298,6 +298,8 @@ extension SimplificationInfo {
     public static let blockFullscreen = SimplificationInfo(
         id: "block-fullscreen",
         name: "Block full screen",
+        shortName: "Full screen",
+        symbolName: "arrow.down.right.and.arrow.up.left",
         summary: "Stops windows from filling the whole screen by accident.",
         explanation: """
             Before, a click on a window’s green button could make that window cover the whole \

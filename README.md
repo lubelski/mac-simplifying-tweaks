@@ -8,7 +8,7 @@ that says what it does, and a short explanation in Settings of what used to happ
 happens now, and how to get the old behavior back, with a picture where one helps. Each
 simplification has its own starting point: Block full screen starts on, and one that changes
 a macOS setting starts off until you turn it on. You can turn any of them on or off from the
-menu bar or from Settings, Simplifications.
+menu bar or from its own page in Settings.
 
 The first simplification is **Block full screen**: it stops windows from filling the whole
 screen by accident. macOS has no setting for that, so it works in three layers:
@@ -97,8 +97,10 @@ own, and add one line to `SimplificationRegistry`. One that only changes macOS s
 `PreferenceChangeSpec` in `SimplerMacCore` (`SettingSimplifications.swift`) and a three-line
 subclass of `PreferenceSimplification` that names it. `PreferenceChanger` holds its rules, with
 tests against a preference store in memory. Its `SimplificationInfo` gives its name,
-sentence, explanation, optional picture (a case of `SimplificationPicture`, drawn in
-`SimplificationPictureView`), and whether it starts on.
+the short name and SF Symbol its Settings page is listed under, its sentence, explanation,
+optional picture (a case of `SimplificationPicture`, drawn in `SimplificationPictureView`),
+and whether it starts on. Its Settings page and sidebar item come from that, with no other
+change.
 
 Switches are saved under `TweakEnabled.<id>`. "Tweak" was the app's earlier word for a
 simplification, and the key keeps it because installed copies already saved switches under
@@ -106,8 +108,19 @@ it.
 
 ## Settings
 
-Settings has General, System Access, Simplifications, and Debugging, in that order.
-Debugging is last.
+The Settings window can be resized, down to a smallest size at which every page and picture
+still fits, and it remembers its size. Its sidebar has three headings:
+
+- **General**: General, and System Access.
+- **Simplifications**: one page for each simplification, in `SimplificationRegistry`'s order,
+  each with its short name, its icon, and whether it is on. A simplification's page has its
+  name, sentence and switch at the top, then its explanation and picture.
+- **Other**: Debugging, which is always last.
+
+The headings depart from the other Mac apps in this family, whose Settings sidebar is one
+fixed list of sections with no headings. Here a list of one page per simplification needs a
+heading of its own to sit under, and General and Debugging are grouped around it so every
+item sits under a heading.
 
 This app has no Experiments section and no `Experiment` enum, which the other Mac apps in
 this family share. It was removed on the owner's direction, to keep Settings to what the
