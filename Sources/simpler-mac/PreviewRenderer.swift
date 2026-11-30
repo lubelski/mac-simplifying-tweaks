@@ -3,20 +3,20 @@ import SimplerMacCore
 import SwiftUI
 
 /// `--render-previews <folder>`: draws the menu panel and each Settings section offscreen
-/// with stand-in tweaks, writes PNG files, and exits. It never shows a window, never takes
-/// focus, never starts a tweak, and never reads or writes the real preferences.
+/// with stand-in simplifications, writes PNG files, and exits. It never shows a window, never
+/// takes focus, never starts a simplification, and never reads or writes the real preferences.
 @MainActor
 enum PreviewRenderer {
     static let argument = "--render-previews"
 
-    /// A stand-in for a real tweak: the same name and sentence, and a start and stop that do
-    /// nothing.
-    private final class PreviewTweak: Tweak {
-        nonisolated(unsafe) static var current: TweakInfo?
-        static var info: TweakInfo { current! }
-        private let shown: TweakInfo
-        var info: TweakInfo { shown }
-        required init(context: TweakContext) { shown = Self.current! }
+    /// A stand-in for a real simplification: the same name and sentences, and a start and stop
+    /// that do nothing.
+    private final class PreviewSimplification: Simplification {
+        nonisolated(unsafe) static var current: SimplificationInfo?
+        static var info: SimplificationInfo { current! }
+        private let shown: SimplificationInfo
+        var info: SimplificationInfo { shown }
+        required init(context: SimplificationContext) { shown = Self.current! }
         func start() {}
         func stop() {}
     }
@@ -46,11 +46,12 @@ enum PreviewRenderer {
 
         func model(trusted: Bool, off: Set<String> = [], asked: Bool = false, activity: [String] = []) -> AppModel {
             defaults.removePersistentDomain(forName: suite)
-            let tweaks: [any Tweak] = TweakRegistry.all.map { type in
-                PreviewTweak.current = type.info
-                return PreviewTweak(context: .silent)
+            let simplifications: [any Simplification] = SimplificationRegistry.all.map { type in
+                PreviewSimplification.current = type.info
+                return PreviewSimplification(context: .silent)
             }
-            let controller = TweakController(tweaks: tweaks, permission: StandInPermission(trusted: trusted), defaults: defaults)
+            let controller = SimplificationController(
+                simplifications: simplifications, permission: StandInPermission(trusted: trusted), defaults: defaults)
             for id in off { controller.setEnabled(id, false) }
             if asked { controller.requestPermission() }
             let log = ActivityLog()
@@ -58,7 +59,7 @@ enum PreviewRenderer {
             for (offset, text) in activity.enumerated() {
                 log.record(text, at: start.addingTimeInterval(Double(offset) * 95))
             }
-            return AppModel(tweaks: controller, log: log, updater: .unavailable())
+            return AppModel(simplifications: controller, log: log, updater: .unavailable())
         }
 
         var written: [URL] = []
@@ -77,13 +78,11 @@ enum PreviewRenderer {
         }
 
         let looks: [(String, NSAppearance.Name)] = [("light", .aqua), ("dark", .darkAqua)]
-        let fullscreen = BlockFullscreenTweak.info.id
+        let fullscreen = BlockFullscreenSimplification.info.id
 
-        // The menu panel: before access is allowed, after the Allow button, working, and
-        // with the switch off.
+        // The menu panel: before access is allowed, working, and with the switch off.
         let panels: [(String, AppModel)] = [
             ("panel-needs-permission", model(trusted: false)),
-            ("panel-after-allow-pressed", model(trusted: false, asked: true)),
             ("panel-working", model(trusted: true)),
             ("panel-switch-off", model(trusted: true, off: [fullscreen])),
         ]
@@ -96,7 +95,8 @@ enum PreviewRenderer {
         let placeholderBuild = BuildInfo(
             version: "0.1", build: "12", commit: "0a1b2c3", signing: "Signed with a certificate from team TEAM000000")
 
-        // Settings, each section, dark. Tweaks also before access is allowed, and light.
+        // Settings, each section. System Access before and after access is allowed, light and
+        // dark. Simplifications in both looks.
         let sample = [
             "Zoomed a window in Safari in place of full screen.",
             "Blocked the full screen shortcut in Notes.",
@@ -104,9 +104,11 @@ enum PreviewRenderer {
         ]
         let settings: [(String, SettingsSection, AppModel, [(String, NSAppearance.Name)])] = [
             ("settings-general", .general, model(trusted: true), [("dark", .darkAqua)]),
-            ("settings-tweaks", .tweaks, model(trusted: true), looks),
-            ("settings-tweaks-needs-permission", .tweaks, model(trusted: false), looks),
-            ("settings-experiments", .experiments, model(trusted: true), [("dark", .darkAqua)]),
+            ("settings-system-access-needs-permission", .systemAccess, model(trusted: false), looks),
+            ("settings-system-access-after-allow-pressed", .systemAccess, model(trusted: false, asked: true), [("light", .aqua)]),
+            ("settings-system-access-allowed", .systemAccess, model(trusted: true), looks),
+            ("settings-simplifications", .simplifications, model(trusted: true), looks),
+            ("settings-simplifications-needs-permission", .simplifications, model(trusted: false), [("light", .aqua)]),
             ("settings-debugging", .debugging, model(trusted: true, activity: sample), [("dark", .darkAqua)]),
         ]
         for (name, section, settingsModel, styles) in settings {
@@ -125,8 +127,19 @@ enum PreviewRenderer {
             GeneralSettingsView(updater: .unavailable(), showsUpdatesForPreview: true).frame(width: detailWidth),
             size: CGSize(width: detailWidth, height: 360), defaults: defaults, appearance: .darkAqua))
 
-        // The menu bar item's two looks, on a light and a dark bar.
-        save("menubar-icon", image(MenuBarIconStrip(), size: CGSize(width: 360, height: 88)))
+        // System Access in full, every line, as it scrolls in the window.
+        for (name, trusted) in [("needs-permission", false), ("allowed", true)] {
+            for (look, appearance) in looks {
+                save("settings-system-access-full-page-\(name)-\(look)", window(
+                    SystemAccessSettingsView(controller: model(trusted: trusted).simplifications)
+                        .frame(width: detailWidth),
+                    size: CGSize(width: detailWidth, height: trusted ? 470 : 740), defaults: defaults,
+                    appearance: appearance))
+            }
+        }
+
+        // The menu bar item on and off, on a light and a dark bar.
+        save("menubar-icon", image(MenuBarIconStrip(), size: CGSize(width: 520, height: 120)))
 
         for url in written { print(url.path) }
     }
@@ -182,8 +195,8 @@ enum PreviewRenderer {
     }
 }
 
-/// The menu bar item as it looks working and while it needs permission, on a light and a dark
-/// menu bar, for `--render-previews`.
+/// The menu bar item on and off, on a light and a dark menu bar, at its real size and larger,
+/// for `--render-previews`.
 private struct MenuBarIconStrip: View {
     var body: some View {
         VStack(spacing: 0) {
@@ -194,16 +207,21 @@ private struct MenuBarIconStrip: View {
 
     private func bar(background: Color, ink: Color) -> some View {
         HStack(spacing: 28) {
-            item("checkmark.shield", "Working", ink)
-            item("exclamationmark.shield", "Needs permission", ink)
+            item(isOn: true, "Working", ink)
+            item(isOn: false, "Waiting for permission, or all off", ink)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(background)
     }
 
-    private func item(_ symbol: String, _ caption: String, _ ink: Color) -> some View {
+    private func item(isOn: Bool, _ caption: String, _ ink: Color) -> some View {
         HStack(spacing: 8) {
-            Image(systemName: symbol).font(.system(size: 15))
+            Image(nsImage: MenuBarIcon.image(isOn: isOn))
+                .renderingMode(.template)
+            Image(nsImage: MenuBarIcon.image(isOn: isOn))
+                .renderingMode(.template)
+                .resizable()
+                .frame(width: MenuBarIconDrawing.size.width * 2, height: MenuBarIconDrawing.size.height * 2)
             Text(caption).font(.system(size: 11))
         }
         .foregroundStyle(ink)

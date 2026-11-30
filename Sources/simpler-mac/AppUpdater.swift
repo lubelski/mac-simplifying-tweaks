@@ -55,7 +55,7 @@ final class AppUpdater {
     private final class Delegate: NSObject, SPUUpdaterDelegate {
         /// Sparkle normally installs a downloaded update when the app quits. A menu bar app
         /// stays open for weeks, so install and relaunch as soon as the update is ready. The
-        /// tweaks keep nothing in memory that a relaunch would lose, so there is never a
+        /// simplifications keep nothing in memory that a relaunch would lose, so there is never a
         /// reason to wait.
         func updater(
             _ updater: SPUUpdater, willInstallUpdateOnQuit item: SUAppcastItem,

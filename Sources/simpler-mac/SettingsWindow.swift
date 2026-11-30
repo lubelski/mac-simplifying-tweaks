@@ -5,12 +5,13 @@ import SwiftUI
 
 /// The sections of the Settings window, in sidebar order.
 ///
-/// Debugging is always last and Experiments just above it. A new section goes above
-/// Experiments, with its view in `SettingsRootView.detail`.
+/// Debugging is always last. A new section goes above it, with its view in
+/// `SettingsRootView.detail`. The raw values are stored as the section the window last
+/// showed, so a renamed section's old value falls back to General.
 enum SettingsSection: String, CaseIterable, Identifiable {
     case general
-    case tweaks
-    case experiments
+    case systemAccess
+    case simplifications
     case debugging
 
     var id: String { rawValue }
@@ -18,8 +19,8 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .general: "General"
-        case .tweaks: "Tweaks"
-        case .experiments: "Experiments"
+        case .systemAccess: "System Access"
+        case .simplifications: "Simplifications"
         case .debugging: "Debugging"
         }
     }
@@ -27,8 +28,8 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     var symbolName: String {
         switch self {
         case .general: "gearshape"
-        case .tweaks: "switch.2"
-        case .experiments: "flask"
+        case .systemAccess: "hand.raised"
+        case .simplifications: "switch.2"
         case .debugging: "ladybug"
         }
     }
@@ -98,8 +99,8 @@ struct SettingsRootView: View {
     @ViewBuilder private var detail: some View {
         switch section {
         case .general: GeneralSettingsView(updater: model.updater)
-        case .tweaks: TweaksSettingsView(controller: model.tweaks)
-        case .experiments: ExperimentsSettingsView()
+        case .systemAccess: SystemAccessSettingsView(controller: model.simplifications)
+        case .simplifications: SimplificationsSettingsView(controller: model.simplifications)
         case .debugging:
             if let previewBuild {
                 DebuggingSettingsView(model: model, build: previewBuild)
@@ -127,7 +128,7 @@ struct GeneralSettingsView: View {
                     if let loginProblem {
                         Text(loginProblem)
                     } else {
-                        Text("Simpler Mac starts when you log in, so its tweaks are always on.")
+                        Text("Simpler Mac starts when you log in, so the simplifications you turned on keep working.")
                     }
                 }
                 // Only the person flipping the switch registers or removes the login item.
@@ -178,76 +179,27 @@ struct GeneralSettingsView: View {
     }
 }
 
-/// Every tweak with its switch, and the Accessibility access they need.
-struct TweaksSettingsView: View {
-    let controller: TweakController
+/// Every simplification with its switch, what it changes in a few plain sentences, and a
+/// picture where one helps. System access has its own section, System Access.
+struct SimplificationsSettingsView: View {
+    let controller: SimplificationController
 
     var body: some View {
         Form {
-            Section {
-                if controller.needsPermission {
-                    PermissionCallout(controller: controller)
-                        .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
-                } else {
-                    LabeledContent("Accessibility access") {
-                        Label(controller.isTrusted ? "Allowed" : "Not needed by the tweaks that are on",
-                              systemImage: controller.isTrusted ? "checkmark.circle.fill" : "minus.circle")
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            } header: {
-                Text("Permission")
-            }
             Section {
                 ForEach(controller.infos) { info in
-                    TweakRow(info: info, controller: controller)
-                        .padding(.vertical, 2)
+                    SimplificationRow(info: info, controller: controller, showsExplanation: true)
+                        .padding(.vertical, 6)
                 }
             } header: {
-                Text("Tweaks")
-            }
-        }
-        .formStyle(.grouped)
-    }
-}
-
-/// Features being tried, each a switch, off until the owner turns it on. See `Experiment`.
-struct ExperimentsSettingsView: View {
-    var body: some View {
-        Form {
-            Section {
-                if Experiment.allCases.isEmpty {
-                    Text("Nothing is being tried right now.")
-                        .foregroundStyle(.secondary)
-                }
-                ForEach(Experiment.allCases) { experiment in
-                    ExperimentToggle(experiment: experiment)
-                }
-            } header: {
-                Text("Features being tried. They may change or go.")
+                Text("Each switch changes one thing about how your Mac behaves. Turn one on to use it, or off to have your Mac behave as it usually does.")
                     .font(.body)
                     .foregroundStyle(.secondary)
                     .textCase(nil)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .formStyle(.grouped)
-    }
-}
-
-struct ExperimentToggle: View {
-    let experiment: Experiment
-    @AppStorage private var isOn: Bool
-
-    init(experiment: Experiment) {
-        self.experiment = experiment
-        _isOn = AppStorage(wrappedValue: false, experiment.key)
-    }
-
-    var body: some View {
-        Toggle(isOn: $isOn) {
-            Text(experiment.title)
-            Text(experiment.description)
-        }
     }
 }
 
@@ -264,15 +216,15 @@ struct DebuggingSettingsView: View {
                     Text(build.signing).multilineTextAlignment(.trailing)
                 }
             }
-            Section("Tweaks") {
-                LabeledContent("Accessibility access", value: model.tweaks.isTrusted ? "Allowed" : "Not allowed")
-                ForEach(model.tweaks.infos) { info in
-                    LabeledContent(info.name, value: Self.describe(model.tweaks.status(of: info.id)))
+            Section("Simplifications") {
+                LabeledContent("System access", value: model.simplifications.isTrusted ? "Allowed" : "Not allowed")
+                ForEach(model.simplifications.infos) { info in
+                    LabeledContent(info.name, value: Self.describe(model.simplifications.status(of: info.id)))
                 }
             }
             Section("Recent activity") {
                 if model.log.entries.isEmpty {
-                    Text("Nothing yet. Each time a tweak steps in, it shows here.")
+                    Text("Nothing yet. Each time a simplification steps in, it shows here.")
                         .foregroundStyle(.secondary)
                 }
                 ForEach(model.log.entries) { entry in
@@ -288,7 +240,7 @@ struct DebuggingSettingsView: View {
         .formStyle(.grouped)
     }
 
-    static func describe(_ status: TweakStatus) -> String {
+    static func describe(_ status: SimplificationStatus) -> String {
         switch status {
         case .off: "Off"
         case .waitingForPermission: "Waiting for permission"

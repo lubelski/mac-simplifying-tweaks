@@ -3,12 +3,15 @@
 # Simpler Mac
 
 A menu bar app that switches off the confusing parts of macOS, for someone who wants the Mac
-to stay put. Each change it makes is a **tweak**: one switch with one plain sentence that
-says what it does. Every tweak is on once you allow the app to work, and you can turn any of
-them off from the menu bar.
+to stay put. Each change it makes is a **simplification**: one switch, one plain sentence
+that says what it does, and a short explanation in Settings of what used to happen, what
+happens now, and how to get the old behavior back, with a picture where one helps. Each
+simplification has its own starting point: Block full screen starts on, and one that changes
+a macOS setting starts off until you turn it on. You can turn any of them on or off from the
+menu bar or from Settings, Simplifications.
 
-The first tweak is **Block full screen**: it stops windows from filling the whole screen by
-accident. macOS has no setting for that, so the tweak works in three layers:
+The first simplification is **Block full screen**: it stops windows from filling the whole
+screen by accident. macOS has no setting for that, so it works in three layers:
 
 1. A click on a window's green button zooms the window to fill the screen's free area instead
    of taking it into full screen.
@@ -16,14 +19,20 @@ accident. macOS has no setting for that, so the tweak works in three layers:
 3. A window that goes full screen another way, such as from the View menu or a video's full
    screen button, is brought straight back out.
 
-More tweaks will follow, each one a switch in the same list.
+More simplifications will follow, each one a switch in the same list.
 
 ## What it needs
 
 - macOS 27.
-- Accessibility access, in System Settings, Privacy & Security, Accessibility. The app asks
-  for it only when you click **Allow…** in its menu, never at launch. Until then each tweak
-  that needs it shows as waiting.
+- Accessibility access, in System Settings, Privacy & Security, Accessibility. Settings,
+  System Access explains it in plain words, says whether it is given, and lists the steps
+  to give it. The app asks for it only when you click **Allow…** there, never at launch.
+  Until then each simplification that needs it shows as waiting, and the menu bar panel
+  sends you to System Access.
+
+The menu bar item is the app icon's switch. It shows on (knob at the right, like the icon)
+while at least one simplification is working, and off (a hollow knob at the left) while
+none is, such as while the app waits for access.
 
 ## Build
 
@@ -56,12 +65,28 @@ across the rename:
 
 ## How it is built
 
-- `Sources/SimplerMacCore`: the `Tweak` protocol, the `TweakController` that starts
-  and stops tweaks from their switches and the Accessibility state, and the rules each tweak
-  follows, such as which clicks and keys Block full screen drops. No UI and no system calls,
-  so it is all tested.
-- `Sources/simpler-mac`: the app. The menu bar panel, Settings, the updater, and
-  each tweak's system side: event taps and Accessibility calls.
+- `Sources/SimplerMacCore`: the `Simplification` protocol, the `SimplificationController`
+  that starts and stops simplifications from their switches and the Accessibility state, and
+  the rules each simplification follows, such as which clicks and keys Block full screen
+  drops. No UI and no system calls, so it is all tested.
+- `Sources/simpler-mac`: the app. The menu bar panel, Settings, the updater, the drawings
+  for each simplification's picture, and each simplification's system side: event taps and
+  Accessibility calls.
 
-To add a tweak, write one type that conforms to `Tweak` in a file of its own, and add one line
-to `TweakRegistry`.
+To add a simplification, write one type that conforms to `Simplification` in a file of its
+own, and add one line to `SimplificationRegistry`. Its `SimplificationInfo` gives its name,
+sentence, explanation, optional picture (a case of `SimplificationPicture`, drawn in
+`SimplificationPictureView`), and whether it starts on.
+
+Switches are saved under `TweakEnabled.<id>`. "Tweak" was the app's earlier word for a
+simplification, and the key keeps it because installed copies already saved switches under
+it.
+
+## Settings
+
+Settings has General, System Access, Simplifications, and Debugging, in that order.
+Debugging is last.
+
+This app has no Experiments section and no `Experiment` enum, which the other Mac apps in
+this family share. It was removed on the owner's direction, to keep Settings to what the
+person using the Mac needs.

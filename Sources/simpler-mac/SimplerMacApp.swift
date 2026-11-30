@@ -11,9 +11,11 @@ struct SimplerMacApp: App {
         MenuBarExtra {
             MenuPanel(model: model)
         } label: {
-            // A shield for a Mac kept simple, with a mark that says when it needs the person.
-            Image(systemName: model.tweaks.needsPermission ? "exclamationmark.shield" : "checkmark.shield")
-                .accessibilityLabel(model.tweaks.needsPermission ? "\(AppName.display), needs permission" : AppName.display)
+            // The app icon's switch: on while a simplification is working, off while nothing
+            // is, such as while the app waits for system access.
+            Image(nsImage: MenuBarIcon.image(isOn: model.simplifications.isWorking))
+                .accessibilityLabel(model.simplifications.needsPermission
+                                    ? "\(AppName.display), needs your permission" : AppName.display)
                 .help(AppName.display)
         }
         .menuBarExtraStyle(.window)
