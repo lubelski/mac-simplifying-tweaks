@@ -2,7 +2,7 @@ import AppKit
 import SimplerMacCore
 import SwiftUI
 
-/// `--render-previews <folder>`: draws the menu panel and each Settings section offscreen
+/// `--render-previews <folder>`: draws the menu panel and each Settings page offscreen
 /// with stand-in simplifications, writes PNG files, and exits. It never shows a window, never
 /// takes focus, never starts a simplification, and never reads or writes the real preferences.
 @MainActor
@@ -105,33 +105,59 @@ enum PreviewRenderer {
         let placeholderBuild = BuildInfo(
             version: "0.1", build: "12", commit: "0a1b2c3", signing: "Signed with a certificate from team TEAM000000")
 
-        // Settings, each section. System Access before and after access is allowed, light and
-        // dark. Simplifications in both looks.
+        // Settings, each page, at the size the window opens at. System Access before and
+        // after access is allowed, light and dark. Each simplification's page in both looks,
+        // with a mix of switches so the sidebar shows some on and some off.
         let sample = [
             "Zoomed a window in Safari in place of full screen.",
             "Blocked the full screen shortcut in Notes.",
             "Brought Preview back out of full screen.",
         ]
-        let settings: [(String, SettingsSection, AppModel, [(String, NSAppearance.Name)])] = [
-            ("settings-general", .general, model(trusted: true), [("dark", .darkAqua)]),
+        let mixedModel = model(trusted: true, on: mixed)
+        var settings: [(String, SettingsSection, AppModel, [(String, NSAppearance.Name)])] = [
+            ("settings-general", .general, model(trusted: true), looks),
             ("settings-system-access-needs-permission", .systemAccess, model(trusted: false), looks),
             ("settings-system-access-after-allow-pressed", .systemAccess, model(trusted: false, asked: true), [("light", .aqua)]),
             ("settings-system-access-allowed", .systemAccess, model(trusted: true), looks),
-            ("settings-simplifications", .simplifications, model(trusted: true), looks),
-            ("settings-simplifications-needs-permission", .simplifications, model(trusted: false), [("light", .aqua)]),
-            ("settings-simplifications-mixed", .simplifications, model(trusted: true, on: mixed), looks),
-            ("settings-debugging-mixed", .debugging, model(trusted: false, on: mixed), [("light", .aqua)]),
-            ("settings-debugging", .debugging, model(trusted: true, activity: sample), [("dark", .darkAqua)]),
         ]
-        for (name, section, settingsModel, styles) in settings {
+        for info in mixedModel.simplifications.infos {
+            settings.append(("settings-simplification-\(info.id)", .simplification(info.id), mixedModel, looks))
+        }
+        settings += [
+            ("settings-simplification-\(fullscreen)-needs-permission", .simplification(fullscreen),
+             model(trusted: false, on: mixed), looks),
+            ("settings-debugging-mixed", .debugging, model(trusted: false, on: mixed), [("light", .aqua)]),
+            ("settings-debugging", .debugging, model(trusted: true, activity: sample), looks),
+        ]
+        func saveSettings(_ name: String, _ section: SettingsSection, _ settingsModel: AppModel,
+                          _ styles: [(String, NSAppearance.Name)], size: CGSize) {
             for (look, appearance) in styles {
                 defaults.set(section.rawValue, forKey: SettingsRootView.selectedSectionKey)
                 save("\(name)-\(look)", window(
                     SettingsRootView(model: settingsModel, previewBuild: placeholderBuild),
-                    size: SettingsRootView.size, defaults: defaults,
-                    appearance: appearance))
+                    size: size, defaults: defaults, appearance: appearance))
             }
         }
+        for (name, section, settingsModel, styles) in settings {
+            saveSettings(name, section, settingsModel, styles, size: SettingsRootView.size)
+        }
+
+        // The window at its smallest and at a large size, light and dark: the pages with
+        // pictures, and the fixed pages at the smallest size.
+        let large = CGSize(width: 1200, height: 860)
+        let corners = TurnOffScreenCornersSimplification.info.id
+        for id in [fullscreen, corners] {
+            saveSettings("settings-window-minimum-\(id)", .simplification(id), mixedModel, looks,
+                         size: SettingsRootView.minimumSize)
+            saveSettings("settings-window-large-\(id)", .simplification(id), mixedModel, looks, size: large)
+        }
+        for (name, section) in [("general", SettingsSection.general), ("system-access", .systemAccess), ("debugging", .debugging)] {
+            saveSettings("settings-window-minimum-\(name)", section, model(trusted: true, activity: sample),
+                         [("light", .aqua)], size: SettingsRootView.minimumSize)
+        }
+        saveSettings("settings-window-minimum-\(DesktopClickKeepsWindowsSimplification.info.id)",
+                     .simplification(DesktopClickKeepsWindowsSimplification.info.id), mixedModel, [("light", .aqua)],
+                     size: SettingsRootView.minimumSize)
 
         // General as a release build shows it, with the Updates group.
         let detailWidth = SettingsRootView.size.width - SettingsRootView.sidebarWidth
@@ -148,15 +174,6 @@ enum PreviewRenderer {
                     size: CGSize(width: detailWidth, height: trusted ? 470 : 740), defaults: defaults,
                     appearance: appearance))
             }
-        }
-
-        // Simplifications in full, every row, as it scrolls in the window, with a mix of
-        // switches.
-        for (look, appearance) in looks {
-            save("settings-simplifications-full-page-\(look)", window(
-                SimplificationsSettingsView(controller: model(trusted: true, on: mixed).simplifications)
-                    .frame(width: detailWidth),
-                size: CGSize(width: detailWidth, height: 1340), defaults: defaults, appearance: appearance))
         }
 
         // The menu bar item on and off, on a light and a dark bar.

@@ -190,6 +190,15 @@ private final class FakePreferenceStore: PreferenceStore {
         #expect(!PreferenceChangeSpec.keepStageManagerOff.restartsDock)
     }
 
+    /// Each simplification has a short name of its own for the Settings sidebar, short enough
+    /// to fit beside its icon and its on or off word.
+    @Test func everySimplificationHasAShortSidebarName() {
+        let infos = [SimplificationInfo.blockFullscreen] + PreferenceChangeSpec.all.map(\.info)
+        #expect(infos.allSatisfy { $0.shortName.count <= 16 && !$0.shortName.isEmpty })
+        #expect(Set(infos.map(\.shortName)).count == infos.count)
+        #expect(infos.allSatisfy { $0.symbolName != "switch.2" })
+    }
+
     /// The saved values live in Simpler Mac's own preferences under a stable key.
     @Test func theSavedValuesKeyIsStable() {
         #expect(PreferenceChanger.savedKey(for: "turn-off-screen-corners") == "SavedSettings.turn-off-screen-corners")

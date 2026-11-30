@@ -40,8 +40,14 @@ private struct WindowGrowsPicture: View {
 }
 
 /// One half of a before and now picture: a small screen, and a caption under it with a red
-/// cross or a green tick.
+/// cross or a green tick. The screen is drawn at `screenSize` and scaled to the width the page
+/// gives it, up to `largestWidth`, so the picture grows with the Settings window.
 private struct BeforeNowPanel<Screen: View>: View {
+    /// The size each screen is drawn at, before it is scaled.
+    static var screenSize: CGSize { CGSize(width: 184, height: 115) }
+    /// The widest a screen is shown, so a picture in a very wide window stays a picture.
+    static var largestWidth: CGFloat { 340 }
+
     let caption: String
     let crossed: Bool
     let screen: Screen
@@ -53,20 +59,38 @@ private struct BeforeNowPanel<Screen: View>: View {
     }
 
     var body: some View {
-        VStack(spacing: 6) {
-            screen
-                .frame(width: 184, height: 115)
+        VStack(alignment: .leading, spacing: 6) {
+            ScaledDrawing(size: Self.screenSize) { screen }
             Label {
                 Text(caption)
             } icon: {
                 Image(systemName: crossed ? "xmark.circle.fill" : "checkmark.circle.fill")
                     .foregroundStyle(crossed ? .red : .green)
             }
-            .font(.caption)
+            .font(.callout)
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
-            .frame(width: 184, alignment: .leading)
         }
+        .frame(maxWidth: Self.largestWidth)
+    }
+}
+
+/// Draws its content at a fixed size and scales all of it, lines and pointer included, to the
+/// width it is given, keeping its shape.
+private struct ScaledDrawing<Content: View>: View {
+    let size: CGSize
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        Color.clear
+            .aspectRatio(size.width / size.height, contentMode: .fit)
+            .overlay(alignment: .topLeading) {
+                GeometryReader { geometry in
+                    content
+                        .frame(width: size.width, height: size.height)
+                        .scaleEffect(geometry.size.width / size.width, anchor: .topLeading)
+                }
+            }
     }
 }
 

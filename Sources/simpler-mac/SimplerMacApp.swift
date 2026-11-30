@@ -23,5 +23,8 @@ struct SimplerMacApp: App {
         Settings {
             SettingsRootView(model: model)
         }
+        // The window can be resized, down to the smallest size the content allows.
+        .windowResizability(.contentMinSize)
+        .defaultSize(SettingsRootView.size)
     }
 }
