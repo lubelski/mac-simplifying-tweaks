@@ -13,18 +13,14 @@ import SimplerMacCore
 ///
 /// The rules for each layer are in `FullscreenEventFilter` and `FullscreenRestorePolicy`.
 @MainActor
-final class BlockFullscreenTweak: Tweak {
-    static let info = TweakInfo(
-        id: "block-fullscreen",
-        name: "Block full screen",
-        summary: "Stops windows from filling the whole screen by accident.",
-        needsAccessibility: true)
+final class BlockFullscreenSimplification: Simplification {
+    static let info = SimplificationInfo.blockFullscreen
 
-    private let context: TweakContext
+    private let context: SimplificationContext
     private var tap: FullscreenEventTap?
     private var backstop: FullscreenBackstop?
 
-    init(context: TweakContext) {
+    init(context: SimplificationContext) {
         self.context = context
     }
 

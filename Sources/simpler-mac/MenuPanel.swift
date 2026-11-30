@@ -2,8 +2,9 @@ import AppKit
 import SimplerMacCore
 import SwiftUI
 
-/// The panel that opens from the menu bar item: the tweaks, each with its switch, and the
-/// way to Settings and updates.
+/// The panel that opens from the menu bar item: the simplifications, each with its switch, and
+/// the way to Settings and updates. While system access is missing, it says so first and
+/// sends the person to Settings, System Access.
 struct MenuPanel: View {
     let model: AppModel
     @Environment(\.openSettings) private var openSettings
@@ -13,20 +14,18 @@ struct MenuPanel: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(AppName.display)
                 .font(.headline)
-            if model.tweaks.needsPermission {
-                PermissionCallout(controller: model.tweaks)
+            if model.simplifications.needsPermission {
+                SystemAccessNeededCallout {
+                    show(.systemAccess)
+                }
             }
-            ForEach(model.tweaks.infos) { info in
-                TweakRow(info: info, controller: model.tweaks)
+            ForEach(model.simplifications.infos) { info in
+                SimplificationRow(info: info, controller: model.simplifications)
             }
             Divider()
             VStack(spacing: 0) {
                 PanelButton(title: "Settings…") {
-                    dismiss()
-                    // An accessory app is not active, so its window would open behind the app
-                    // in front. The person asked for it, so bring the app forward.
-                    NSApp.activate()
-                    openSettings()
+                    show(nil)
                 }
                 if model.updater.isAvailable {
                     PanelButton(title: "Check for Updates…") {
@@ -44,6 +43,19 @@ struct MenuPanel: View {
         }
         .padding(16)
         .frame(width: 340)
+    }
+
+    /// Opens Settings, at `section` if given, else where the person left it.
+    private func show(_ section: SettingsSection?) {
+        if let section {
+            // Settings reads its section from this preference, and follows it when it changes.
+            UserDefaults.standard.set(section.rawValue, forKey: SettingsRootView.selectedSectionKey)
+        }
+        dismiss()
+        // An accessory app is not active, so its window would open behind the app in front.
+        // The person asked for it, so bring the app forward.
+        NSApp.activate()
+        openSettings()
     }
 }
 

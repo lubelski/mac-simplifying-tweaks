@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Draws the menu bar panel and each Settings section to PNG files with stand-in tweaks,
-# without opening a window, taking focus, or starting a tweak.
+# Draws the menu bar panel and each Settings section to PNG files with stand-in simplifications,
+# without opening a window, taking focus, or starting a simplification.
 #
 #   scripts/render-previews.sh            # into build/renders
 #   scripts/render-previews.sh <folder>   # somewhere else

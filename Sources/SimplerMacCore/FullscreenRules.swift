@@ -1,9 +1,9 @@
 import CoreGraphics
 import Foundation
 
-// The decisions the Block full screen tweak makes, kept apart from event taps and the
+// The decisions the Block full screen simplification makes, kept apart from event taps and the
 // Accessibility API so they can be tested without a screen. The app's
-// `BlockFullscreenTweak` feeds these the events it sees and does what they say.
+// `BlockFullscreenSimplification` feeds these the events it sees and does what they say.
 
 /// The modifier keys held during an event, in the app's own terms.
 public struct Modifiers: OptionSet, Sendable, Hashable {
@@ -290,4 +290,23 @@ public enum ZoomGeometry {
         }
         return best?.index
     }
+}
+
+extension SimplificationInfo {
+    /// Block full screen's name and sentences. They live here, beside its rules, so tests can
+    /// check its default.
+    public static let blockFullscreen = SimplificationInfo(
+        id: "block-fullscreen",
+        name: "Block full screen",
+        summary: "Stops windows from filling the whole screen by accident.",
+        explanation: """
+            Before, a click on a window’s green button could make that window cover the whole \
+            screen and hide everything else, with no easy way back. Now the green button makes \
+            the window as big as it can be, and the menu bar, the Dock, and your other windows \
+            stay where they are. To have full screen back, turn this switch off.
+            """,
+        picture: .windowGrowsInsteadOfFullScreen,
+        needsAccessibility: true,
+        // On from the start: it is what the app was made for.
+        isOnByDefault: true)
 }

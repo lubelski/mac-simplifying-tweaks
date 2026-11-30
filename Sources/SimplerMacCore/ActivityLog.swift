@@ -1,8 +1,9 @@
 import Foundation
 import Observation
 
-/// What the tweaks did recently, such as each full screen they blocked, kept in memory for
-/// Settings, Debugging. It is how someone trying the app can tell a tweak is working.
+/// What the simplifications did recently, such as each full screen they blocked, kept in
+/// memory for Settings, Debugging. It is how someone trying the app can tell a
+/// simplification is working.
 @MainActor
 @Observable
 public final class ActivityLog {
