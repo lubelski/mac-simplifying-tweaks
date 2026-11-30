@@ -10,6 +10,8 @@ struct SimplificationPictureView: View {
         Group {
             switch picture {
             case .windowGrowsInsteadOfFullScreen: WindowGrowsPicture()
+            case .windowsStayOnDesktopClick: DesktopClickPicture()
+            case .cornersDoNothing: CornersPicture()
             }
         }
         .accessibilityElement(children: .ignore)
@@ -33,8 +35,26 @@ private struct WindowGrowsPicture: View {
     }
 
     private func panel(caption: String, crossed: Bool, @ViewBuilder screen: () -> some View) -> some View {
+        BeforeNowPanel(caption: caption, crossed: crossed, screen: screen)
+    }
+}
+
+/// One half of a before and now picture: a small screen, and a caption under it with a red
+/// cross or a green tick.
+private struct BeforeNowPanel<Screen: View>: View {
+    let caption: String
+    let crossed: Bool
+    let screen: Screen
+
+    init(caption: String, crossed: Bool, @ViewBuilder screen: () -> Screen) {
+        self.caption = caption
+        self.crossed = crossed
+        self.screen = screen()
+    }
+
+    var body: some View {
         VStack(spacing: 6) {
-            screen()
+            screen
                 .frame(width: 184, height: 115)
             Label {
                 Text(caption)
@@ -56,7 +76,7 @@ private struct WindowGrowsPicture: View {
 private struct MiniScreen: View {
     let showsMenuBarAndDock: Bool
 
-    private static let desktop = LinearGradient(
+    fileprivate static let desktop = LinearGradient(
         colors: [Color(red: 0.42, green: 0.66, blue: 0.86), Color(red: 0.25, green: 0.48, blue: 0.72)],
         startPoint: .top, endPoint: .bottom)
 
@@ -152,5 +172,125 @@ private struct MiniWindow: View {
             }
         }
         .shadow(color: .black.opacity(0.2), radius: 1, y: 0.5)
+    }
+}
+
+/// A small desktop with a menu bar and a Dock, for the pictures below.
+private struct MiniDesktop<Content: View>: View {
+    @ViewBuilder let content: (CGSize) -> Content
+
+    var body: some View {
+        GeometryReader { geometry in
+            let size = geometry.size
+            ZStack(alignment: .topLeading) {
+                MiniScreen.desktop
+                Rectangle()
+                    .fill(Color(nsColor: .windowBackgroundColor).opacity(0.85))
+                    .frame(height: 7)
+                content(size)
+            }
+            .frame(width: size.width, height: size.height, alignment: .topLeading)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 6))
+        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.secondary.opacity(0.5), lineWidth: 1))
+    }
+}
+
+/// The pointer, clicking: an arrow with a small ring where it clicks.
+private struct ClickingPointer: View {
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            Circle()
+                .strokeBorder(Color.white, lineWidth: 1.5)
+                .frame(width: 14, height: 14)
+                .offset(x: -7, y: -7)
+            Image(systemName: "cursorarrow")
+                .font(.system(size: 13))
+                .foregroundStyle(.black)
+                .shadow(color: .white, radius: 0.5)
+                .offset(x: -3, y: -2)
+        }
+    }
+}
+
+/// Two small screens. Before: a click on the desktop picture pushed both windows to the edges
+/// of the screen, so only their edges show. Now: the windows stay where they were.
+private struct DesktopClickPicture: View {
+    var body: some View {
+        HStack(alignment: .top, spacing: 16) {
+            BeforeNowPanel(caption: "Before: a click on the desktop pushed the windows away", crossed: true) {
+                screen(pushedAside: true)
+            }
+            BeforeNowPanel(caption: "Now: the windows stay where they are", crossed: false) {
+                screen(pushedAside: false)
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func screen(pushedAside: Bool) -> some View {
+        MiniDesktop { size in
+            let window = CGSize(width: size.width * 0.42, height: size.height * 0.48)
+            MiniWindow(highlightsGreen: false)
+                .frame(width: window.width, height: window.height)
+                .offset(x: pushedAside ? -window.width + 8 : size.width * 0.08, y: size.height * 0.16)
+            MiniWindow(highlightsGreen: false)
+                .frame(width: window.width, height: window.height)
+                .offset(x: pushedAside ? size.width - 8 : size.width * 0.38, y: size.height * 0.34)
+            ClickingPointer()
+                .offset(x: size.width * 0.62, y: size.height * 0.2)
+        }
+    }
+}
+
+/// Two small screens with the pointer in a corner. Before: each corner did something, such
+/// as spread out the windows. Now: the corners do nothing.
+private struct CornersPicture: View {
+    var body: some View {
+        HStack(alignment: .top, spacing: 16) {
+            BeforeNowPanel(caption: "Before: a corner made something happen", crossed: true) {
+                screen(active: true)
+            }
+            BeforeNowPanel(caption: "Now: the corners do nothing", crossed: false) {
+                screen(active: false)
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func screen(active: Bool) -> some View {
+        MiniDesktop { size in
+            let alignments: [Alignment] = [.topLeading, .topTrailing, .bottomLeading, .bottomTrailing]
+            ForEach(alignments.indices, id: \.self) { index in
+                corner(active: active)
+                    .frame(width: size.width, height: size.height, alignment: alignments[index])
+            }
+            Image(systemName: "cursorarrow")
+                .font(.system(size: 13))
+                .foregroundStyle(.black)
+                .shadow(color: .white, radius: 0.5)
+                .offset(x: size.width - 16, y: 12)
+            if active {
+                // What the corner did: every window spread out across the screen.
+                HStack(spacing: 6) {
+                    ForEach(0..<3, id: \.self) { _ in
+                        MiniWindow(highlightsGreen: false).frame(width: 40, height: 28)
+                    }
+                }
+                .frame(width: size.width, height: size.height)
+            }
+        }
+    }
+
+    private func corner(active: Bool) -> some View {
+        Circle()
+            .fill(active ? Color.yellow.opacity(0.9) : Color.white.opacity(0.35))
+            .overlay {
+                Image(systemName: active ? "bolt.fill" : "nosign")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(active ? Color.black : Color.white)
+            }
+            .frame(width: 18, height: 18)
+            .padding(4)
     }
 }

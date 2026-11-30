@@ -64,7 +64,7 @@ struct SystemAccessNeededCallout: View {
                 Image(systemName: "hand.raised.fill")
                     .foregroundStyle(.orange)
             }
-            Text("Until you give it, the simplifications you turn on can’t work. It takes a minute, and Settings shows you each step.")
+            Text("Until you give it, some of the simplifications you turned on can’t work. It takes a minute, and Settings shows you each step.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

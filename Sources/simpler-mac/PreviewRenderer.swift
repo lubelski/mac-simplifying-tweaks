@@ -44,7 +44,9 @@ enum PreviewRenderer {
         defaults.removePersistentDomain(forName: suite)
         defer { defaults.removePersistentDomain(forName: suite) }
 
-        func model(trusted: Bool, off: Set<String> = [], asked: Bool = false, activity: [String] = []) -> AppModel {
+        func model(
+            trusted: Bool, off: Set<String> = [], on: Set<String> = [], asked: Bool = false, activity: [String] = []
+        ) -> AppModel {
             defaults.removePersistentDomain(forName: suite)
             let simplifications: [any Simplification] = SimplificationRegistry.all.map { type in
                 PreviewSimplification.current = type.info
@@ -53,6 +55,7 @@ enum PreviewRenderer {
             let controller = SimplificationController(
                 simplifications: simplifications, permission: StandInPermission(trusted: trusted), defaults: defaults)
             for id in off { controller.setEnabled(id, false) }
+            for id in on { controller.setEnabled(id, true) }
             if asked { controller.requestPermission() }
             let log = ActivityLog()
             let start = Calendar.current.date(bySettingHour: 10, minute: 4, second: 0, of: Date())!
@@ -79,12 +82,19 @@ enum PreviewRenderer {
 
         let looks: [(String, NSAppearance.Name)] = [("light", .aqua), ("dark", .darkAqua)]
         let fullscreen = BlockFullscreenSimplification.info.id
+        // A mix of switches: two of the settings on, two off.
+        let mixed: Set<String> = [
+            DesktopClickKeepsWindowsSimplification.info.id, TurnOffScreenCornersSimplification.info.id,
+        ]
 
-        // The menu panel: before access is allowed, working, and with the switch off.
+        // The menu panel: before access is allowed, working, with the switch off, and with a
+        // mix of switches on and off before access is allowed, where the settings work
+        // without it.
         let panels: [(String, AppModel)] = [
             ("panel-needs-permission", model(trusted: false)),
             ("panel-working", model(trusted: true)),
             ("panel-switch-off", model(trusted: true, off: [fullscreen])),
+            ("panel-mixed-needs-permission", model(trusted: false, on: mixed)),
         ]
         for (name, panelModel) in panels {
             for (look, appearance) in looks {
@@ -109,6 +119,8 @@ enum PreviewRenderer {
             ("settings-system-access-allowed", .systemAccess, model(trusted: true), looks),
             ("settings-simplifications", .simplifications, model(trusted: true), looks),
             ("settings-simplifications-needs-permission", .simplifications, model(trusted: false), [("light", .aqua)]),
+            ("settings-simplifications-mixed", .simplifications, model(trusted: true, on: mixed), looks),
+            ("settings-debugging-mixed", .debugging, model(trusted: false, on: mixed), [("light", .aqua)]),
             ("settings-debugging", .debugging, model(trusted: true, activity: sample), [("dark", .darkAqua)]),
         ]
         for (name, section, settingsModel, styles) in settings {
@@ -136,6 +148,15 @@ enum PreviewRenderer {
                     size: CGSize(width: detailWidth, height: trusted ? 470 : 740), defaults: defaults,
                     appearance: appearance))
             }
+        }
+
+        // Simplifications in full, every row, as it scrolls in the window, with a mix of
+        // switches.
+        for (look, appearance) in looks {
+            save("settings-simplifications-full-page-\(look)", window(
+                SimplificationsSettingsView(controller: model(trusted: true, on: mixed).simplifications)
+                    .frame(width: detailWidth),
+                size: CGSize(width: detailWidth, height: 1340), defaults: defaults, appearance: appearance))
         }
 
         // The menu bar item on and off, on a light and a dark bar.

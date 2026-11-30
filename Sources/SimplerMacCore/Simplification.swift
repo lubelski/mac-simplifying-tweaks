@@ -44,12 +44,21 @@ public enum SimplificationPicture: String, Sendable, Equatable, CaseIterable {
     /// Before: a window fills the whole screen and hides everything else. Now: the green
     /// button makes the window bigger, and the menu bar and the Dock stay in view.
     case windowGrowsInsteadOfFullScreen
+    /// Before: a click on the desktop picture swept every window to the edges of the screen.
+    /// Now: the windows stay where they were.
+    case windowsStayOnDesktopClick
+    /// A screen with its four corners marked: before, each did something; now, none does.
+    case cornersDoNothing
 
     /// What the picture shows, in words, for VoiceOver.
     public var description: String {
         switch self {
         case .windowGrowsInsteadOfFullScreen:
             "Before, a window covered the whole screen. Now the window grows from its old size to fill the space, and the menu bar and the Dock stay in view."
+        case .windowsStayOnDesktopClick:
+            "Before, a click on the desktop picture pushed every window to the edges of the screen. Now the windows stay where they were."
+        case .cornersDoNothing:
+            "Before, moving the pointer into a corner of the screen made something happen. Now the corners do nothing."
         }
     }
 }
@@ -66,12 +75,26 @@ public protocol Simplification: AnyObject {
     /// The name and sentences, available without making the simplification, for lists and
     /// previews.
     static var info: SimplificationInfo { get }
+    /// The same as `Self.info` by default. A requirement, so a stand-in that shows a
+    /// different simplification's info per instance, as `--render-previews` does, is read
+    /// through it.
+    var info: SimplificationInfo { get }
     init(context: SimplificationContext)
     /// Begins the simplification's work. Called only while its switch is on and, if it needs
     /// it, system access is allowed. Called again after a `stop()`.
     func start()
     /// Ends the simplification's work and puts back anything it holds, such as an event tap.
+    /// Also called when the app quits, so it must not undo a lasting change, such as a macOS
+    /// setting: that waits for `switchedOff()`.
     func stop()
+    /// Called after `stop()` when the person turns the switch off, and only then. A
+    /// simplification that changed a macOS setting puts it back here. The default does
+    /// nothing.
+    func switchedOff()
+}
+
+extension Simplification {
+    public func switchedOff() {}
 }
 
 /// What the app hands every simplification when it makes one.
@@ -79,9 +102,17 @@ public struct SimplificationContext: Sendable {
     /// Notes something the simplification did, such as a full screen it blocked, for
     /// Settings, Debugging. Call it on the main actor.
     public let record: @MainActor @Sendable (String) -> Void
+    /// Turns a simplification's switch off, as if the person had, given its id. For a
+    /// simplification that hands a setting back to the person who changed it elsewhere. Call
+    /// it on the main actor, outside `start()` and `stop()`.
+    public let switchOff: @MainActor @Sendable (String) -> Void
 
-    public init(record: @escaping @MainActor @Sendable (String) -> Void) {
+    public init(
+        record: @escaping @MainActor @Sendable (String) -> Void,
+        switchOff: @escaping @MainActor @Sendable (String) -> Void = { _ in }
+    ) {
         self.record = record
+        self.switchOff = switchOff
     }
 
     /// A context that notes nothing, for previews and tests.
