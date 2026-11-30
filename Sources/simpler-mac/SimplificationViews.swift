@@ -40,7 +40,7 @@ struct SimplificationRow: View {
 /// them to Settings, System Access, which explains it and has the button that asks. Shown
 /// only while a simplification waits for it.
 struct SystemAccessNeededCallout: View {
-    /// Opens Settings at System Access.
+    /// Opens Settings at System Access and starts the guided grant.
     let showSystemAccess: () -> Void
 
     var body: some View {
@@ -52,7 +52,7 @@ struct SystemAccessNeededCallout: View {
                 Image(systemName: "hand.raised.fill")
                     .foregroundStyle(.orange)
             }
-            Text("Until you give it, some of the simplifications you turned on can’t work. It takes a minute, and Settings shows you each step.")
+            Text("Until you give it, some of the simplifications you turned on can’t work. It takes a minute, and Simpler Mac shows you where to click.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

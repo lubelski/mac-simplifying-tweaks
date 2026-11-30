@@ -43,11 +43,18 @@ off is the point of that switch. None of the four needs Accessibility access.
 ## What it needs
 
 - macOS 27.
-- Accessibility access, in System Settings, Privacy & Security, Accessibility. Settings,
-  System Access explains it in plain words, says whether it is given, and lists the steps
-  to give it. The app asks for it only when you click **Allow…** there, never at launch.
-  Until then each simplification that needs it, which today is Block full screen, shows as
-  waiting, and the menu bar panel sends you to System Access. The other four need no access.
+- Accessibility access, in System Settings, Privacy & Security. On macOS 27 that page is
+  called Device Control and Data Access. Settings, System Access shows whether it is given,
+  with the app's icon and one sentence, and has one button, **Show Me Where**. The button
+  asks macOS once, which puts Simpler Mac in the list with its switch off, opens System
+  Settings at that list, and shows a small floating helper beside the System Settings window.
+  The helper shows a picture of Simpler Mac's row with its switch turning on, and the app's
+  icon to drag into the list if it is not there. It follows the window, closes when System
+  Settings closes, and when access is given shows a check mark, closes, and brings Settings
+  back showing the green status. The app asks only from that button, never at launch. Until
+  then each simplification that needs it, which today is Block full screen, shows as waiting,
+  and **Show Me How…**, in the menu bar panel and on that simplification's page in Settings,
+  opens System Access and starts the helper. The other four need no access.
 
 The menu bar item is the app icon's switch. It shows on (knob at the right, like the icon)
 while at least one simplification is working, and off (a hollow knob at the left) while
@@ -87,7 +94,8 @@ across the rename:
 - `Sources/SimplerMacCore`: the `Simplification` protocol, the `SimplificationController`
   that starts and stops simplifications from their switches and the Accessibility state, and
   the rules each simplification follows, such as which clicks and keys Block full screen
-  drops. No UI and no system calls, so it is all tested.
+  drops, and the steps and placement of the System Access helper (`AccessHelperFlow`,
+  `AccessHelperPlacement`). No UI and no system calls, so it is all tested.
 - `Sources/simpler-mac`: the app. The menu bar panel, Settings, the updater, the drawings
   for each simplification's picture, and each simplification's system side: event taps,
   Accessibility calls, `CFPreferences` writes, and restarting the Dock.
@@ -125,3 +133,9 @@ item sits under a heading.
 This app has no Experiments section and no `Experiment` enum, which the other Mac apps in
 this family share. It was removed on the owner's direction, to keep Settings to what the
 person using the Mac needs.
+
+## Thanks
+
+The System Access helper, a panel that follows System Settings and offers the app to drag into
+its list, follows the pattern of [PermissionFlow](https://github.com/jaywcjlove/PermissionFlow)
+(MIT License). Simpler Mac has its own smaller version and does not depend on it.
