@@ -188,6 +188,48 @@ public enum FullscreenRestorePolicy {
         let following = attempt + 1
         return following < checkDelays.count ? .retry(after: checkDelays[following]) : .giveUp
     }
+
+    /// How long to leave an app alone after giving up on one of its windows. Without a pause,
+    /// the timed look below would find the window again a second later and start over, again
+    /// and again, each time adding a line to the activity log.
+    public static let pauseAfterGivingUp: Duration = .seconds(30)
+
+    /// Whether to look at an app again, given how long ago the backstop gave up on it, or nil
+    /// when it has not.
+    public static func mayTryAgain(sinceGivingUp elapsed: Duration?) -> Bool {
+        guard let elapsed else { return true }
+        return elapsed < .zero || elapsed >= pauseAfterGivingUp
+    }
+
+    // Notices alone were not enough: on a real screen, a window sent to full screen from the
+    // View menu was never noticed, though setting its `AXFullScreen` to false brought it out.
+    // The likely reason is that the Space change and the resize come before `AXFullScreen`
+    // turns true, and no notice follows once it does. Whatever the reason, the backstop also
+    // looks at the frontmost app's focused window on a timer: often for a short while after a
+    // sign that a window may be on its way into full screen, and now and then the rest of the
+    // time.
+
+    /// How often to look at the focused window when nothing has happened lately.
+    public static let restingInterval: Duration = .seconds(1)
+    /// How often to look while a window may be on its way into full screen.
+    public static let closeInterval: Duration = .milliseconds(250)
+    /// How long to keep looking often after a sign: a Space change, an app coming to the front,
+    /// or a window created, resized, or focused. Long enough for the slide into full screen.
+    public static let closeWatchLength: Duration = .seconds(3)
+
+    /// The wait before the next look at the focused window, given how long ago the last sign
+    /// came, or nil when none has.
+    public static func lookInterval(sinceSign elapsed: Duration?) -> Duration {
+        guard let elapsed, elapsed >= .zero, elapsed < closeWatchLength else { return restingInterval }
+        return closeInterval
+    }
+
+    /// Whether a new sign should cut short the wait under way. Only a resting wait is cut
+    /// short: during a close watch the next look is soon anyway, and restarting it on every
+    /// notice of a window being dragged to a new size would put it off until the drag ends.
+    public static func signWakesWatch(sincePreviousSign elapsed: Duration?) -> Bool {
+        lookInterval(sinceSign: elapsed) == restingInterval
+    }
 }
 
 /// Geometry for zooming a window when its app offers no zoom of its own.

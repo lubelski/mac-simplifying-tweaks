@@ -61,6 +61,26 @@ enum AX {
         (value(app, kAXWindowsAttribute) as? [AXUIElement]) ?? []
     }
 
+    static func focusedWindow(of app: AXUIElement) -> AXUIElement? {
+        guard let window = value(app, kAXFocusedWindowAttribute), CFGetTypeID(window) == AXUIElementGetTypeID() else {
+            return nil
+        }
+        // The type check above makes this cast safe.
+        return (window as! AXUIElement)
+    }
+
+    /// The full screen state of an app's focused window. It asks whether `AXFullScreen` can be
+    /// set only when the window is in full screen, so a look at a window that is not costs two
+    /// questions to the app: which window is focused, and whether it is in full screen.
+    static func focusedWindowFullscreenState(_ pid: pid_t) -> WindowFullscreenState {
+        guard let window = focusedWindow(of: application(pid)) else {
+            return WindowFullscreenState(isFullScreen: nil, canSetFullScreen: false)
+        }
+        let isFullScreen = bool(window, fullScreen)
+        return WindowFullscreenState(
+            isFullScreen: isFullScreen, canSetFullScreen: isFullScreen == true && isSettable(window, fullScreen))
+    }
+
     /// The element under a point in global screen coordinates, with its origin at the top left
     /// of the main screen, as Quartz events report it.
     static func element(at point: CGPoint) -> AXUIElement? {

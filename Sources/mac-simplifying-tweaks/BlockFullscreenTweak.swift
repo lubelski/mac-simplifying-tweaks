@@ -44,8 +44,13 @@ final class BlockFullscreenTweak: Tweak {
         } else {
             record("Could not watch clicks and keys. Accessibility access may have been turned off.")
         }
-        let backstop = FullscreenBackstop { pid in
-            record("Brought \(AX.appName(pid)) back out of full screen.")
+        let backstop = FullscreenBackstop { pid, outcome in
+            switch outcome {
+            case .restored:
+                record("Brought \(AX.appName(pid)) back out of full screen.")
+            case .wouldNotLeave:
+                record("Could not bring \(AX.appName(pid)) back out of full screen.")
+            }
         }
         backstop.start()
         self.backstop = backstop
