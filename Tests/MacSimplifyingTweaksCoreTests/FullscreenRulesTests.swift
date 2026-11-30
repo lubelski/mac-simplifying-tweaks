@@ -17,53 +17,89 @@ import Testing
         role: "AXButton", subrole: "AXZoomButton", processID: otherPID, actions: ["AXPress", "AXShowMenu"])
     static let textArea = ElementUnderPointer(role: "AXTextArea", subrole: nil, processID: otherPID)
 
+    /// The pointer is over other apps' windows only.
+    static func noOwnWindow() -> Set<pid_t> { [otherPID] }
+
     private func filter() -> FullscreenEventFilter { FullscreenEventFilter(ownProcessID: Self.ownPID) }
 
     @Test func aClickOnTheFullScreenButtonBecomesAZoomAndItsReleaseIsDropped() {
         var filter = filter()
-        #expect(filter.decide(.leftMouseDown([]), element: { Self.fullScreenButton }) == .swallowAndZoom)
-        #expect(filter.decide(.leftMouseUp, element: { nil }) == .swallow)
+        #expect(filter.decide(.leftMouseDown([]), windowOwners: Self.noOwnWindow, element: { Self.fullScreenButton }) == .swallowAndZoom)
+        #expect(filter.decide(.leftMouseUp, windowOwners: Self.noOwnWindow, element: { nil }) == .swallow)
         // Only that one release.
-        #expect(filter.decide(.leftMouseUp, element: { nil }) == .pass)
+        #expect(filter.decide(.leftMouseUp, windowOwners: Self.noOwnWindow, element: { nil }) == .pass)
     }
 
     @Test func otherClicksGoThrough() {
         var filter = filter()
-        #expect(filter.decide(.leftMouseDown([]), element: { Self.zoomButton }) == .pass)
-        #expect(filter.decide(.leftMouseUp, element: { nil }) == .pass)
-        #expect(filter.decide(.leftMouseDown([]), element: { Self.textArea }) == .pass)
-        #expect(filter.decide(.leftMouseDown([]), element: { nil }) == .pass)
-        #expect(filter.decide(.leftMouseUp, element: { nil }) == .pass)
+        #expect(filter.decide(.leftMouseDown([]), windowOwners: Self.noOwnWindow, element: { Self.zoomButton }) == .pass)
+        #expect(filter.decide(.leftMouseUp, windowOwners: Self.noOwnWindow, element: { nil }) == .pass)
+        #expect(filter.decide(.leftMouseDown([]), windowOwners: Self.noOwnWindow, element: { Self.textArea }) == .pass)
+        #expect(filter.decide(.leftMouseDown([]), windowOwners: Self.noOwnWindow, element: { nil }) == .pass)
+        #expect(filter.decide(.leftMouseUp, windowOwners: Self.noOwnWindow, element: { nil }) == .pass)
     }
 
     @Test func optionClickGoesThroughSinceItAlreadyZooms() {
         var filter = filter()
         var looked = false
-        #expect(filter.decide(.leftMouseDown([.option]), element: { looked = true; return Self.fullScreenButton }) == .pass)
+        #expect(filter.decide(.leftMouseDown([.option]), windowOwners: Self.noOwnWindow, element: { looked = true; return Self.fullScreenButton }) == .pass)
         #expect(!looked)
-        #expect(filter.decide(.leftMouseUp, element: { nil }) == .pass)
+        #expect(filter.decide(.leftMouseUp, windowOwners: Self.noOwnWindow, element: { nil }) == .pass)
     }
 
     @Test func theAppsOwnWindowsAreLeftAlone() {
         var filter = filter()
         var own = Self.fullScreenButton
         own.processID = Self.ownPID
-        #expect(filter.decide(.leftMouseDown([]), element: { own }) == .pass)
+        #expect(filter.decide(.leftMouseDown([]), windowOwners: Self.noOwnWindow, element: { own }) == .pass)
+    }
+
+    @Test func aClickOnTheAppsOwnWindowPassesWithoutALookup() {
+        var filter = filter()
+        var looked = false
+        let decision = filter.decide(
+            .leftMouseDown([]), windowOwners: { [Self.otherPID, Self.ownPID] },
+            element: { looked = true; return Self.fullScreenButton })
+        #expect(decision == .pass)
+        #expect(!looked)
+        #expect(filter.decide(.leftMouseUp, windowOwners: { [Self.ownPID] }, element: { nil }) == .pass)
+    }
+
+    @Test func theWindowListIsReadOnlyForAMouseDown() {
+        var filter = filter()
+        var read = false
+        let owners: () -> Set<pid_t> = { read = true; return [] }
+        _ = filter.decide(.leftMouseDown([.option]), windowOwners: owners, element: { nil })
+        _ = filter.decide(.leftMouseUp, windowOwners: owners, element: { nil })
+        _ = filter.decide(.keyDown(keyCode: Self.f, modifiers: [.control, .command]), windowOwners: owners, element: { nil })
+        _ = filter.decide(.keyUp(keyCode: Self.f), windowOwners: owners, element: { nil })
+        #expect(!read)
+    }
+
+    @Test func aWindowIsUnderThePointerAnywhereOnItIncludingItsEdge() {
+        let windows = [
+            ScreenWindow(processID: Self.otherPID, bounds: CGRect(x: 0, y: 0, width: 2560, height: 1440)),
+            ScreenWindow(processID: Self.ownPID, bounds: CGRect(x: 2000, y: 0, width: 300, height: 400)),
+        ]
+        #expect(ScreenWindow.owners(at: CGPoint(x: 2100, y: 200), in: windows) == [Self.otherPID, Self.ownPID])
+        #expect(ScreenWindow.owners(at: CGPoint(x: 2300, y: 400), in: windows) == [Self.otherPID, Self.ownPID])
+        #expect(ScreenWindow.owners(at: CGPoint(x: 1000, y: 200), in: windows) == [Self.otherPID])
+        #expect(ScreenWindow.owners(at: CGPoint(x: 3000, y: 200), in: windows).isEmpty)
     }
 
     @Test func aNewPressForgetsAnUnfinishedClick() {
         var filter = filter()
-        #expect(filter.decide(.leftMouseDown([]), element: { Self.fullScreenButton }) == .swallowAndZoom)
+        #expect(filter.decide(.leftMouseDown([]), windowOwners: Self.noOwnWindow, element: { Self.fullScreenButton }) == .swallowAndZoom)
         // The release was never seen, say the tap was off for a moment. The next press starts over.
-        #expect(filter.decide(.leftMouseDown([]), element: { Self.textArea }) == .pass)
-        #expect(filter.decide(.leftMouseUp, element: { nil }) == .pass)
+        #expect(filter.decide(.leftMouseDown([]), windowOwners: Self.noOwnWindow, element: { Self.textArea }) == .pass)
+        #expect(filter.decide(.leftMouseUp, windowOwners: Self.noOwnWindow, element: { nil }) == .pass)
     }
 
     @Test func keysNeverLookUnderThePointer() {
         var filter = filter()
         var looked = false
-        _ = filter.decide(.keyDown(keyCode: Self.f, modifiers: [.control, .command]), element: { looked = true; return nil })
-        _ = filter.decide(.keyUp(keyCode: Self.f), element: { looked = true; return nil })
+        _ = filter.decide(.keyDown(keyCode: Self.f, modifiers: [.control, .command]), windowOwners: Self.noOwnWindow, element: { looked = true; return nil })
+        _ = filter.decide(.keyUp(keyCode: Self.f), windowOwners: Self.noOwnWindow, element: { looked = true; return nil })
         #expect(!looked)
     }
 
@@ -74,11 +110,11 @@ import Testing
     ])
     func theFullScreenShortcutsAreDroppedWithTheirRelease(modifiers: Modifiers) {
         var filter = filter()
-        #expect(filter.decide(.keyDown(keyCode: Self.f, modifiers: modifiers), element: { nil }) == .swallow)
+        #expect(filter.decide(.keyDown(keyCode: Self.f, modifiers: modifiers), windowOwners: Self.noOwnWindow, element: { nil }) == .swallow)
         // A held key repeats.
-        #expect(filter.decide(.keyDown(keyCode: Self.f, modifiers: modifiers), element: { nil }) == .swallow)
-        #expect(filter.decide(.keyUp(keyCode: Self.f), element: { nil }) == .swallow)
-        #expect(filter.decide(.keyUp(keyCode: Self.f), element: { nil }) == .pass)
+        #expect(filter.decide(.keyDown(keyCode: Self.f, modifiers: modifiers), windowOwners: Self.noOwnWindow, element: { nil }) == .swallow)
+        #expect(filter.decide(.keyUp(keyCode: Self.f), windowOwners: Self.noOwnWindow, element: { nil }) == .swallow)
+        #expect(filter.decide(.keyUp(keyCode: Self.f), windowOwners: Self.noOwnWindow, element: { nil }) == .pass)
     }
 
     @Test(arguments: [
@@ -95,15 +131,15 @@ import Testing
     ])
     func otherFKeysGoThrough(modifiers: Modifiers) {
         var filter = filter()
-        #expect(filter.decide(.keyDown(keyCode: Self.f, modifiers: modifiers), element: { nil }) == .pass)
-        #expect(filter.decide(.keyUp(keyCode: Self.f), element: { nil }) == .pass)
+        #expect(filter.decide(.keyDown(keyCode: Self.f, modifiers: modifiers), windowOwners: Self.noOwnWindow, element: { nil }) == .pass)
+        #expect(filter.decide(.keyUp(keyCode: Self.f), windowOwners: Self.noOwnWindow, element: { nil }) == .pass)
     }
 
     @Test func otherKeysWithTheShortcutsModifiersGoThrough() {
         var filter = filter()
         let q: Int64 = 12 // kVK_ANSI_Q: Control-Command-Q locks the screen.
-        #expect(filter.decide(.keyDown(keyCode: q, modifiers: [.control, .command]), element: { nil }) == .pass)
-        #expect(filter.decide(.keyDown(keyCode: q, modifiers: [.globe]), element: { nil }) == .pass)
+        #expect(filter.decide(.keyDown(keyCode: q, modifiers: [.control, .command]), windowOwners: Self.noOwnWindow, element: { nil }) == .pass)
+        #expect(filter.decide(.keyDown(keyCode: q, modifiers: [.globe]), windowOwners: Self.noOwnWindow, element: { nil }) == .pass)
     }
 
     @Test func modifiersAreReadFromQuartzFlags() {
