@@ -1,5 +1,5 @@
 import Foundation
-import MacSimplifyingTweaksCore
+import SimplerMacCore
 import Observation
 import Sparkle
 

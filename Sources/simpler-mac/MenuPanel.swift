@@ -1,5 +1,5 @@
 import AppKit
-import MacSimplifyingTweaksCore
+import SimplerMacCore
 import SwiftUI
 
 /// The panel that opens from the menu bar item: the tweaks, each with its switch, and the

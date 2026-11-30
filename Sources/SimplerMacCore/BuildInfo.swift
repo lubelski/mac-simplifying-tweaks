@@ -16,13 +16,13 @@ public struct BuildInfo: Sendable, Equatable {
     }
 
     /// Reads the bundle's Info.plist and code signature. `scripts/bundle.sh` writes the commit
-    /// into the `MacSimplifyingTweaksGitCommit` key.
+    /// into the `SimplerMacGitCommit` key.
     public static func current(bundle: Bundle = .main) -> BuildInfo {
         let info = bundle.infoDictionary ?? [:]
         return BuildInfo(
             version: info["CFBundleShortVersionString"] as? String ?? "unknown",
             build: info["CFBundleVersion"] as? String ?? "unknown",
-            commit: info["MacSimplifyingTweaksGitCommit"] as? String ?? "unknown",
+            commit: info["SimplerMacGitCommit"] as? String ?? "unknown",
             signing: signing(of: bundle.bundleURL))
     }
 

@@ -1,5 +1,5 @@
 import AppKit
-import MacSimplifyingTweaksCore
+import SimplerMacCore
 import ServiceManagement
 import SwiftUI
 

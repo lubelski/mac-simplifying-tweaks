@@ -1,7 +1,7 @@
 import CoreGraphics
 import Foundation
 import Testing
-@testable import MacSimplifyingTweaksCore
+@testable import SimplerMacCore
 
 @Suite struct FullscreenEventFilterTests {
     static let ownPID: pid_t = 100

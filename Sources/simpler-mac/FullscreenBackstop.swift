@@ -1,6 +1,6 @@
 import AppKit
 import ApplicationServices
-import MacSimplifyingTweaksCore
+import SimplerMacCore
 
 /// The third layer of Block full screen: whatever got a window into full screen, notice it
 /// there and bring it back out.

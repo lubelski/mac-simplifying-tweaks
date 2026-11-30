@@ -1,6 +1,6 @@
 import AppKit
 import ApplicationServices
-import MacSimplifyingTweaksCore
+import SimplerMacCore
 
 /// Small wrappers over the Accessibility API's C functions. Each call asks another app and
 /// waits for its answer, up to the element's messaging timeout.

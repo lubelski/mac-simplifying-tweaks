@@ -1,6 +1,6 @@
 import AppKit
 import ApplicationServices
-import MacSimplifyingTweaksCore
+import SimplerMacCore
 
 /// Accessibility access, as the system grants it in System Settings, Privacy & Security,
 /// Accessibility.
@@ -8,7 +8,7 @@ import MacSimplifyingTweaksCore
 final class SystemAccessibilityPermission: AccessibilityPermission {
     /// Set once the system's request has been shown. macOS shows it only the first time, while
     /// the app is not yet in the Accessibility list, so after that the button opens the list.
-    static let requestedKey = "AccessibilityRequested"
+    static let requestedKey = AccessibilityPreference.requestedKey
     private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {

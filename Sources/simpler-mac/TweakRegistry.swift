@@ -1,4 +1,4 @@
-import MacSimplifyingTweaksCore
+import SimplerMacCore
 
 /// Every tweak the app has, in the order the menu and Settings list them.
 ///

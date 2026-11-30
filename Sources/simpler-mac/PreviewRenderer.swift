@@ -1,5 +1,5 @@
 import AppKit
-import MacSimplifyingTweaksCore
+import SimplerMacCore
 import SwiftUI
 
 /// `--render-previews <folder>`: draws the menu panel and each Settings section offscreen
@@ -39,7 +39,7 @@ enum PreviewRenderer {
             exit(1)
         }
 
-        let suite = "dev.lubelski.mac-simplifying-tweaks.preview"
+        let suite = "dev.lubelski.simpler-mac.preview"
         let defaults = UserDefaults(suiteName: suite)!
         defaults.removePersistentDomain(forName: suite)
         defer { defaults.removePersistentDomain(forName: suite) }

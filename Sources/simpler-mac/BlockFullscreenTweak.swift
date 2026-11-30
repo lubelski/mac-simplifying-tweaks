@@ -1,5 +1,5 @@
 import AppKit
-import MacSimplifyingTweaksCore
+import SimplerMacCore
 
 /// Stops windows from going full screen. macOS has no setting for this, so it works in three
 /// layers:

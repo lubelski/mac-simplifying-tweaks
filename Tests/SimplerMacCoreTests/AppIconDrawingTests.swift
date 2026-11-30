@@ -1,7 +1,7 @@
 import CoreGraphics
 import Foundation
 import Testing
-@testable import MacSimplifyingTweaksCore
+@testable import SimplerMacCore
 
 @Suite struct AppIconDrawingTests {
     /// The box, in canvas pixels, of every pixel a layer draws, or nil when it draws nothing.
