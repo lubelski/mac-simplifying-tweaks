@@ -26,10 +26,7 @@ Read `README.md` first for what the app is and how to build it.
 - The event tap runs on its own thread, because finding what is under the pointer waits on
   the app there. Keep slow work out of the tap's callback: the system turns off a tap that
   answers slowly (the callback turns it back on).
-- Native full screen is what this tweak avoids, for two reasons: it moves the window to a
-  Space of its own, and it takes over the whole display with no visible way back. No
-  exceptions for video yet. When video gets one, it should fill the display on the current
-  Space, not open a new Space.
+- No exceptions for video yet. A later version may let some windows go full screen.
 - The app is not sandboxed and has no entitlements: a sandboxed app cannot use the
   Accessibility API on other apps, and the hardened runtime needs no entitlement for it.
 - Settings has General, Tweaks, Experiments, and Debugging. A new section goes above
@@ -58,17 +55,6 @@ Read `README.md` first for what the app is and how to build it.
 - Run `swift build` and `swift test` before committing.
 - The Accessibility calls and the event tap can only be tried on a real screen. A pull
   request lists what is left to try there.
-
-## Branches, checks and merging
-
-Agents may merge their own pull requests autonomously in this project (owner's direction,
-2026-11-29). This includes implementation subagents.
-
-- Work on task branches in worktrees. Never push to `main` directly.
-- Review the diff and run `swift build` and `swift test` before merging. The pull request
-  says what passed, what was not run, and what is left to try on screen.
-- Squash-merge by default. The permission to merge is not a duty to merge a change with
-  unresolved risks or failing checks.
 
 ## Updates and releases
 
