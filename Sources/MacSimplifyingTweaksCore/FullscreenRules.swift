@@ -56,6 +56,26 @@ public struct ElementUnderPointer: Sendable, Equatable {
     public var canZoom: Bool { actions.contains("AXZoomWindow") }
 }
 
+/// A window on screen, as the window server lists it: the process that owns it and its frame
+/// in Quartz coordinates, with the origin at the top left of the main screen, as events report
+/// their location.
+public struct ScreenWindow: Sendable, Equatable {
+    public var processID: pid_t
+    public var bounds: CGRect
+
+    public init(processID: pid_t, bounds: CGRect) {
+        self.processID = processID
+        self.bounds = bounds
+    }
+
+    /// The processes that own a window under a point, whether it is in front or behind. Each
+    /// frame is widened by a point on every side, so a click on the very edge of a window
+    /// counts as on it whichever way the system rounds the location.
+    public static func owners(at point: CGPoint, in windows: [ScreenWindow]) -> Set<pid_t> {
+        Set(windows.lazy.filter { $0.bounds.insetBy(dx: -1, dy: -1).contains(point) }.map(\.processID))
+    }
+}
+
 /// An input event, as much of it as the rules need.
 public enum InputEvent: Sendable, Equatable {
     case leftMouseDown(Modifiers)
@@ -110,13 +130,22 @@ public struct FullscreenEventFilter: Sendable {
         return held == [.globe]
     }
 
-    /// The decision for one event. `element` looks up what is under the pointer, and is
-    /// called only for a left mouse-down, since the lookup asks another app and takes time.
-    public mutating func decide(_ event: InputEvent, element: () -> ElementUnderPointer?) -> EventDecision {
+    /// The decision for one event. Both closures are called only for a left mouse-down.
+    ///
+    /// `windowOwners` gives the processes that own a window under the pointer, from the window
+    /// server. When this app is one of them the click goes through and `element` is never
+    /// called. `element` asks the Accessibility API what is under the pointer, and that question
+    /// goes to the app whose window is there. When that app is this one, the system answers it
+    /// inside this process on the calling thread, which runs this app's views off the main
+    /// thread and crashes it. Clicks on this app's own windows are never blocked anyway.
+    public mutating func decide(
+        _ event: InputEvent, windowOwners: () -> Set<pid_t>, element: () -> ElementUnderPointer?
+    ) -> EventDecision {
         switch event {
         case .leftMouseDown(let modifiers):
             swallowingMouseUp = false
             if modifiers.contains(.option) { return .pass }
+            if windowOwners().contains(ownProcessID) { return .pass }
             guard let element = element(), element.processID != ownProcessID, element.isFullScreenButton else {
                 return .pass
             }

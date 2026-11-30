@@ -8,7 +8,9 @@ import MacSimplifyingTweaksCore
 ///
 /// The tap runs on a thread of its own. Finding what is under the pointer asks the app there
 /// and waits for its answer, and on the main thread that would stall the app's own menu and
-/// Settings, and deadlock when the click is on the app itself.
+/// Settings. A click on this app's own windows is passed before that question is asked: the
+/// system would answer it inside this process on the tap's thread, running SwiftUI views off
+/// the main thread, which crashes.
 final class FullscreenEventTap: @unchecked Sendable {
     /// What the tap did, reported on the main actor.
     enum Blocked: Sendable {
@@ -18,6 +20,7 @@ final class FullscreenEventTap: @unchecked Sendable {
 
     private let report: @MainActor @Sendable (Blocked) -> Void
     // Touched only on the tap's thread, once it has started.
+    private let ownProcessID = ProcessInfo.processInfo.processIdentifier
     private var filter = FullscreenEventFilter(ownProcessID: ProcessInfo.processInfo.processIdentifier)
     private var lastElement: AXUIElement?
     // Set on the main thread before the tap's thread starts, and cleared after it stops.
@@ -106,11 +109,20 @@ final class FullscreenEventTap: @unchecked Sendable {
 
         let location = event.location
         lastElement = nil
-        let decision = filter.decide(input) {
-            guard let element = AX.element(at: location) else { return nil }
-            lastElement = element
-            return AX.describe(element)
-        }
+        let decision = filter.decide(
+            input,
+            // An Accessibility question about this app's own window is answered on this thread,
+            // which would run its views off the main thread. So look at whose windows are under
+            // the pointer first, and leave this app's alone.
+            windowOwners: { ScreenWindow.owners(at: location, in: Self.onScreenWindows()) },
+            element: {
+                guard let element = AX.element(at: location) else { return nil }
+                // A window of this app's could have appeared since the list was read. Asking
+                // for the owner stays in this process and runs no views.
+                guard AX.pid(element) != ownProcessID else { return nil }
+                lastElement = element
+                return AX.describe(element)
+            })
         switch decision {
         case .pass:
             return Unmanaged.passUnretained(event)
@@ -125,6 +137,20 @@ final class FullscreenEventTap: @unchecked Sendable {
                 zoom(from: button)
             }
             return nil
+        }
+    }
+
+    /// Every window on screen, from the window server. It asks no app, so it is quick, and
+    /// safe on the tap's thread.
+    private static func onScreenWindows() -> [ScreenWindow] {
+        let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
+        guard let list = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]] else { return [] }
+        return list.compactMap { info in
+            guard let pid = info[kCGWindowOwnerPID as String] as? pid_t,
+                  let bounds = info[kCGWindowBounds as String] as? NSDictionary,
+                  let frame = CGRect(dictionaryRepresentation: bounds as CFDictionary)
+            else { return nil }
+            return ScreenWindow(processID: pid, bounds: frame)
         }
     }
 
