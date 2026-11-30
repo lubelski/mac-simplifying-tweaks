@@ -12,19 +12,35 @@ Read `README.md` first for what the app is and how to build it.
   different file name breaks updates for those copies.
 - `SettingsCarryOver` copies settings from the old bundle ID once, on first launch. Keep it
   until no copy from before the rename (0.1.x) is left.
-- Its user is not technical. Every word on screen is plain: no "Accessibility API", no "event
-  tap", no "AX". A tweak's sentence says what the person will notice.
-- A tweak is one kind of thing. Every tweak is a type that conforms to `Tweak`, has a name,
-  one sentence, an on and off switch, and `start()` and `stop()`. The list holds only tweaks,
-  and every row works the same way. Do not add a second kind of row.
-- To add a tweak: one file with the type, and one line in `TweakRegistry`. Its rules go in
-  `SimplerMacCore` with tests, and its system calls stay in the app target.
-- A tweak's switch is on unless the person turned it off, so a tweak starts working as soon
-  as the access it needs is allowed. Switches persist in `UserDefaults` as
-  `TweakEnabled.<id>`. Never change a shipped tweak's `id`.
-- Accessibility access is asked for only from the **Allow…** button, never at launch. While it
-  is missing, the menu says so plainly, and each tweak that needs it shows as waiting, not
+- Its user is not technical, and the app should be easy to understand, informative, helpful
+  and graceful (owner's direction, 2026-11-30). Every word on screen is plain: no
+  "Accessibility API", no "event tap", no "AX". On screen and in code, the things the app
+  does are **simplifications**, not tweaks.
+- A simplification is one kind of thing. Each is a type that conforms to `Simplification`,
+  with a `SimplificationInfo`: a name, one sentence that says what the person will notice, an
+  explanation (what macOS did before, what happens now, how to get the old way back), an
+  optional picture drawn in SwiftUI, whether it needs Accessibility access, and its default.
+  It has `start()`, `stop()` (also runs on quit) and `switchedOff()` (only when the person
+  turns it off). The list holds only simplifications, and every row works the same way.
+- To add a simplification: one file with the type, and one line in `SimplificationRegistry`.
+  Its rules go in `SimplerMacCore` with tests, and its system calls stay in the app target.
+- Each simplification sets its own default, used until the person flips its switch. Block
+  full screen starts on. One that changes a macOS setting starts off and changes nothing until
+  switched on. The owner's words: "we don't need to do anything automatically, we just need to
+  explain what the features are and make it easy to turn them off" (2026-11-30). Switches
+  persist in `UserDefaults` as `TweakEnabled.<id>`, a key kept from before the rename. Never
+  change that key or a shipped simplification's `id`.
+- A simplification that changes a macOS setting saves the old values in Simpler Mac's own
+  preferences and puts them back exactly when switched off, deleting a key that was not set
+  before. The rules are in `PreferenceChanger`, tested against a fake store. Quitting leaves
+  the setting in place.
+- Accessibility access is asked for only from the **Allow…** button in Settings > System
+  Access, never at launch. That section explains in plain words what the access does and how
+  to give it, step by step. While access is missing, the menu says so and its Show Me How…
+  button opens that section, and each simplification that needs it shows as waiting, not
   broken. The app reads the access state every two seconds, since macOS sends no notice.
+- The menu bar icon is the app icon's switch, as a template image: knob right while at least
+  one simplification is working, hollow knob left while none is.
 - Block full screen has three layers: the event tap turns a click on the green button
   (`AXFullScreenButton`) into a zoom, the same tap drops Control-Command-F and Globe-F, and the
   backstop sets `AXFullScreen` back to false on any window that gets there anyway. Every
@@ -36,18 +52,19 @@ Read `README.md` first for what the app is and how to build it.
   thread. macOS answers it inside this process on that thread, which runs SwiftUI views off
   the main thread and crashes the app (0.1.0 did). The tap checks the window server's list
   first and passes a click on this app's own windows untouched.
-- Native full screen is what this tweak avoids, for two reasons: it moves the window to a
+- Native full screen is what Block full screen avoids, for two reasons: it moves the window to a
   Space of its own, and it takes over the whole display with no visible way back. No
   exceptions for video yet. When video gets one, it should fill the display on the current
   Space, not open a new Space.
 - The app is not sandboxed and has no entitlements: a sandboxed app cannot use the
   Accessibility API on other apps, and the hardened runtime needs no entitlement for it.
-- Settings has General, Tweaks, Experiments, and Debugging. A new section goes above
-  Experiments. Debugging is always last. Keep font weight constant across hover and
-  selection.
-- Experiments are switches in Settings, off by default, backed by the `Experiment` enum.
-  There are none yet.
-- Debugging lists recent activity: each time a tweak stepped in. It lives in memory only.
+- Settings has General, System Access, Simplifications, and Debugging. Debugging is always
+  last. Keep font weight constant across hover and selection. There is no Experiments
+  section, which departs from the shared Mac app scheme (owner's direction, 2026-11-30).
+  When there are more than a few simplifications they will need more than one tab.
+- Debugging lists recent activity: each time a simplification stepped in or changed a
+  setting. It lives in memory only. It stays as the last section for now. How to package it
+  for a non-technical user is undecided (owner, 2026-11-30).
 - Target the current macOS only. SwiftUI first, AppKit only where needed. No third-party
   dependencies beyond Sparkle.
 - Use placeholder names in fixtures, samples, and renders. No real names or emails.
@@ -57,7 +74,7 @@ Read `README.md` first for what the app is and how to build it.
 - Someone may be using this Mac. Do not launch the app, open a window, take focus, or change
   system settings. Use `scripts/render-previews.sh` for evidence, and look at the PNGs in
   `build/renders`. It runs the bundle's binary with `--render-previews`, which sets the
-  activation policy to prohibited, draws offscreen, and starts no tweak.
+  activation policy to prohibited, draws offscreen, and starts no simplification.
 - In renders the switches draw without the accent color, since an app that is never active
   draws its switches that way. The knob's side shows on or off.
 - `scripts/bundle.sh` builds `build/Simpler Mac.app` and installs nothing. It
@@ -66,7 +83,10 @@ Read `README.md` first for what the app is and how to build it.
   Accessibility grant on every rebuild, which a development certificate would fix. Do not
   create certificates unless the owner asks.
 - Run `swift build` and `swift test` before committing.
-- The Accessibility calls and the event tap can only be tried on a real screen. A pull
+- Never change a macOS setting on this Mac to test a simplification: no `defaults write`, no
+  `killall Dock`. The owner uses it. Test against the fake preference store.
+- The Accessibility calls, the event tap and the setting changes can only be tried on a real
+  screen. A pull
   request lists what is left to try there.
 
 ## Branches, checks and merging
@@ -87,7 +107,7 @@ Agents may merge their own pull requests autonomously in this project (owner's d
 - `Sources/simpler-mac/AppUpdater.swift` is the only file that imports Sparkle.
   Views ask `AppUpdater.isAvailable` and show no update UI when it is false.
 - Only a build from `scripts/release.sh` has a feed URL and public key, so only it updates.
-  An update installs and relaunches as soon as it is downloaded, since the tweaks keep
+  An update installs and relaunches as soon as it is downloaded, since the simplifications keep
   nothing in memory that matters.
 - `scripts/release.sh --check` and `--dry-run` change nothing. Run a real release only when
   the owner asks. Do not generate Sparkle keys or touch the Keychain.
