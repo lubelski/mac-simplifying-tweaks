@@ -19,7 +19,8 @@ Read `README.md` first for what the app is and how to build it.
 - A simplification is one kind of thing. Each is a type that conforms to `Simplification`,
   with a `SimplificationInfo`: a name, one sentence that says what the person will notice, an
   explanation (what macOS did before, what happens now, how to get the old way back), an
-  optional picture drawn in SwiftUI, whether it needs Accessibility access, and its default.
+  optional picture drawn in SwiftUI, a short name and an icon for the Settings sidebar,
+  whether it needs Accessibility access, and its default.
   It has `start()`, `stop()` (also runs on quit) and `switchedOff()` (only when the person
   turns it off). The list holds only simplifications, and every row works the same way.
 - To add a simplification: one file with the type, and one line in `SimplificationRegistry`.
@@ -34,11 +35,18 @@ Read `README.md` first for what the app is and how to build it.
   preferences and puts them back exactly when switched off, deleting a key that was not set
   before. The rules are in `PreferenceChanger`, tested against a fake store. Quitting leaves
   the setting in place.
-- Accessibility access is asked for only from the **Allow…** button in Settings > System
-  Access, never at launch. That section explains in plain words what the access does and how
-  to give it, step by step. While access is missing, the menu says so and its Show Me How…
-  button opens that section, and each simplification that needs it shows as waiting, not
-  broken. The app reads the access state every two seconds, since macOS sends no notice.
+- Show, don't tell (owner's direction, 2026-11-30: a wall of text "isn't what's going to
+  help"). Accessibility access is asked for only when the person presses a button, never at
+  launch: **Show Me Where** in Settings > System Access, or a **Show Me How…** that leads
+  there. It opens System Settings at the right pane and floats a helper beside its window
+  that pictures the switch to turn on and offers the app icon to drag into the list. When
+  access is given the helper says so and closes. The page itself is the status, one sentence
+  and that button, with the details behind a disclosure.
+- No screen text names a System Settings pane, button or label. macOS renames them (macOS 27
+  calls the pane "Device Control and Data Access"). Show the thing instead.
+- While access is missing, each simplification that needs it shows as waiting, not broken.
+  The app reads the access state every two seconds, since macOS sends no notice, and much
+  faster while the helper is up.
 - The menu bar icon is the app icon's switch, as a template image: knob right while at least
   one simplification is working, hollow knob left while none is.
 - Block full screen has three layers: the event tap turns a click on the green button
@@ -58,10 +66,11 @@ Read `README.md` first for what the app is and how to build it.
   Space, not open a new Space.
 - The app is not sandboxed and has no entitlements: a sandboxed app cannot use the
   Accessibility API on other apps, and the hardened runtime needs no entitlement for it.
-- Settings has General, System Access, Simplifications, and Debugging. Debugging is always
-  last. Keep font weight constant across hover and selection. There is no Experiments
-  section, which departs from the shared Mac app scheme (owner's direction, 2026-11-30).
-  When there are more than a few simplifications they will need more than one tab.
+- Settings is a resizable window whose sidebar has headings: General (General, System
+  Access), Simplifications (one page per simplification, from `SimplificationRegistry`) and
+  Other (Debugging), last. Keep font weight constant across hover and selection. The headings
+  and the missing Experiments section depart from the shared Mac app scheme (owner's
+  direction, 2026-11-30).
 - Debugging lists recent activity: each time a simplification stepped in or changed a
   setting. It lives in memory only. It stays as the last section for now. How to package it
   for a non-technical user is undecided (owner, 2026-11-30).
