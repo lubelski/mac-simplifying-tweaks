@@ -145,6 +145,52 @@ import Testing
         let delays = FullscreenRestorePolicy.checkDelays
         #expect(zip(delays, delays.dropFirst()).allSatisfy { $0 < $1 })
     }
+
+    @Test func withNoSignTheFocusedWindowIsLookedAtOnceASecond() {
+        #expect(FullscreenRestorePolicy.restingInterval == .seconds(1))
+        #expect(FullscreenRestorePolicy.lookInterval(sinceSign: nil) == FullscreenRestorePolicy.restingInterval)
+    }
+
+    @Test func aFreshSignMeansLookingOftenUntilTheCloseWatchEnds() {
+        let close = FullscreenRestorePolicy.closeInterval
+        let resting = FullscreenRestorePolicy.restingInterval
+        let length = FullscreenRestorePolicy.closeWatchLength
+        #expect(close < resting)
+        #expect(FullscreenRestorePolicy.lookInterval(sinceSign: .zero) == close)
+        #expect(FullscreenRestorePolicy.lookInterval(sinceSign: .milliseconds(1500)) == close)
+        #expect(FullscreenRestorePolicy.lookInterval(sinceSign: length - .milliseconds(1)) == close)
+        #expect(FullscreenRestorePolicy.lookInterval(sinceSign: length) == resting)
+        #expect(FullscreenRestorePolicy.lookInterval(sinceSign: .seconds(60)) == resting)
+        // A clock that seems to run backwards is treated as no sign at all.
+        #expect(FullscreenRestorePolicy.lookInterval(sinceSign: .milliseconds(-5)) == resting)
+    }
+
+    @Test func theCloseWatchOutlastsTheSlideIntoFullScreen() {
+        // The slide into a full screen Space is an animation of about a second. The watch
+        // covers it with several looks to spare.
+        #expect(FullscreenRestorePolicy.closeWatchLength >= .seconds(2))
+        #expect(FullscreenRestorePolicy.closeWatchLength / FullscreenRestorePolicy.closeInterval >= 4)
+    }
+
+    @Test func onlyASignDuringARestingWaitWakesTheWatch() {
+        #expect(FullscreenRestorePolicy.signWakesWatch(sincePreviousSign: nil))
+        #expect(FullscreenRestorePolicy.signWakesWatch(sincePreviousSign: .seconds(10)))
+        // Notices a few milliseconds apart, as while a window is dragged to a new size, leave
+        // the close watch's next look where it is.
+        #expect(!FullscreenRestorePolicy.signWakesWatch(sincePreviousSign: .milliseconds(16)))
+        #expect(!FullscreenRestorePolicy.signWakesWatch(sincePreviousSign: .seconds(2)))
+    }
+
+    @Test func anAppGivenUpOnIsLeftAloneForAWhile() {
+        let pause = FullscreenRestorePolicy.pauseAfterGivingUp
+        #expect(FullscreenRestorePolicy.mayTryAgain(sinceGivingUp: nil))
+        #expect(!FullscreenRestorePolicy.mayTryAgain(sinceGivingUp: .zero))
+        #expect(!FullscreenRestorePolicy.mayTryAgain(sinceGivingUp: pause - .milliseconds(1)))
+        #expect(FullscreenRestorePolicy.mayTryAgain(sinceGivingUp: pause))
+        // The pause is much longer than the resting look, so a window that will not leave is
+        // not asked again every second.
+        #expect(pause > FullscreenRestorePolicy.restingInterval * 10)
+    }
 }
 
 @Suite struct ZoomGeometryTests {
