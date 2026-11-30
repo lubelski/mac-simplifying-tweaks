@@ -1,24 +1,20 @@
 import SimplerMacCore
 import SwiftUI
 
-/// Settings, System Access: whether Simpler Mac has the permission it needs, what that
-/// permission lets it do, and the steps to give it, written for someone who has never opened
-/// System Settings. macOS calls the permission Accessibility access.
+/// Settings, System Access: whether Simpler Mac has the permission it needs, in a picture and a
+/// sentence, and one button that shows the person where to give it. macOS calls the
+/// permission Accessibility access, and on macOS 27 lists it under a page called Device
+/// Control and Data Access. This page names neither: the button opens that page and the
+/// floating helper (`AccessHelper`) points at the switch.
 ///
-/// The **Allow…** button, at the top, is the only thing that asks for it. The app never asks
-/// at launch.
+/// The button is the only thing that asks for the permission. The app never asks at launch.
 struct SystemAccessSettingsView: View {
     let controller: SimplificationController
-
-    /// The steps to give the permission, one per line, with the words the person will see on
-    /// screen in bold.
-    static let steps = [
-        "Click the **Allow…** button at the top of this page.",
-        "Your Mac shows a message that says **“Simpler Mac” would like to control this computer using accessibility features.** That is how your Mac words it for every app that asks. Click **Open System Settings**. If no message appears, System Settings opens by itself. Go on to the next step.",
-        "The System Settings window opens at a list called **Accessibility**. Find **Simpler Mac** in the list, and click the switch beside it so that it turns on.",
-        "Your Mac asks for your password. Type the password you use to log in to this Mac, or use your fingerprint, and click **Modify Settings**.",
-        "Come back to this window. The top of this page turns green and says Simpler Mac has the permission it needs. You can close System Settings.",
-    ]
+    let helper: AccessHelper
+    /// Opens the details below the status, for `--render-previews`.
+    var showsDetails = false
+    @State private var detailsShown: Bool?
+    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
         Form {
@@ -26,78 +22,88 @@ struct SystemAccessSettingsView: View {
                 status
             }
             Section {
-                Text("Simpler Mac watches for the clicks and key presses that would make your Mac do something confusing, and steps in. For example, when you click a window’s green button, it makes the window bigger instead of letting it cover the whole screen.")
-                    .fixedSize(horizontal: false, vertical: true)
-                Text("It does not read your files, your email, or your passwords. It does not keep anything you type, and it does not send what you do anywhere.")
-                    .fixedSize(horizontal: false, vertical: true)
-            } header: {
-                Text("What this permission lets Simpler Mac do")
-            }
-            if controller.isTrusted {
-                Section {
-                    Text("Open System Settings, click **Privacy & Security**, then **Accessibility**, and turn off the switch beside **Simpler Mac**. Its simplifications stop until you turn it on again.")
-                        .fixedSize(horizontal: false, vertical: true)
-                } header: {
-                    Text("To take the permission back")
-                }
-            } else {
-                Section {
-                    ForEach(Array(Self.steps.enumerated()), id: \.offset) { index, step in
-                        HStack(alignment: .top, spacing: 10) {
-                            Text("\(index + 1)")
-                                .font(.callout.weight(.semibold).monospacedDigit())
-                                .foregroundStyle(.white)
-                                .frame(width: 22, height: 22)
-                                .background(Circle().fill(Color.accentColor))
-                            Text(LocalizedStringKey(step))
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        .padding(.vertical, 2)
-                    }
-                } header: {
-                    Text("How to give it")
+                DisclosureGroup(isExpanded: Binding(
+                    get: { detailsShown ?? showsDetails },
+                    set: { detailsShown = $0 })) {
+                    details
+                } label: {
+                    Text("What Simpler Mac can and can’t see")
                 }
             }
         }
         .formStyle(.grouped)
     }
 
-    /// Whether the permission is given, in a word a glance can take in.
+    /// The app's icon with a badge, a sentence, and while the permission is missing, the
+    /// button.
     private var status: some View {
-        VStack(alignment: .leading, spacing: 12) {
-        HStack(alignment: .center, spacing: 12) {
-            Image(systemName: controller.isTrusted ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
-                .font(.system(size: 30))
-                .foregroundStyle(controller.isTrusted ? .green : .orange)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(controller.isTrusted
-                     ? "Simpler Mac has the permission it needs"
-                     : "Simpler Mac does not have permission yet")
-                    .font(.title3.weight(.semibold))
-                Text(controller.isTrusted
+        let trusted = controller.isTrusted
+        return VStack(spacing: 14) {
+            AppIconWithBadge(trusted: trusted)
+            VStack(spacing: 6) {
+                Text(trusted ? "Simpler Mac has the permission it needs" : "Simpler Mac needs your permission")
+                    .font(.title2.weight(.semibold))
+                Text(trusted
                      ? "The simplifications you turn on can work. There is nothing more to do here."
-                     : "Until you give it, the simplifications you turn on can’t work. The steps are below.")
+                     : "With it, Simpler Mac can step in when a click or a key would make your Mac do something confusing.")
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-        }
-            if !controller.isTrusted {
-                // The only place that asks for the permission. It sits at the top, so it is
-                // in view without scrolling.
-                HStack {
-                    if controller.hasRequestedPermission {
+            .multilineTextAlignment(.center)
+            if !trusted {
+                Button {
+                    helper.start(showSettings: { openSettings() })
+                } label: {
+                    Text(controller.hasRequestedPermission ? "Show Me Again" : "Show Me Where")
+                        .frame(minWidth: 180)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.extraLarge)
+                if controller.hasRequestedPermission {
+                    HStack(spacing: 8) {
                         ProgressView()
                             .controlSize(.small)
-                        Text("Waiting for the switch beside Simpler Mac to turn on…")
+                        Text("Waiting for you to turn on the switch…")
                             .foregroundStyle(.secondary)
                     }
-                    Spacer()
-                    Button("Allow…") { controller.requestPermission() }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.large)
                 }
             }
         }
-        .padding(.vertical, 4)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 18)
+    }
+
+    @ViewBuilder private var details: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Simpler Mac watches for the clicks and key presses that would make your Mac do something confusing, and steps in. For example, when you click a window’s green button, it makes the window bigger instead of letting it cover the whole screen.")
+            Text("It does not read your files, your email, or your passwords. It does not keep anything you type, and it does not send what you do anywhere.")
+            if controller.isTrusted {
+                Text("To take the permission back, turn off the switch beside Simpler Mac in System Settings. Its simplifications stop until you turn it on again.")
+                Button("Open System Settings") { SystemAccessibilityPermission.openSystemSettings() }
+                    .buttonStyle(.link)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.vertical, 6)
+    }
+}
+
+/// The app's icon, large, with a green check mark or an orange exclamation mark on its corner.
+private struct AppIconWithBadge: View {
+    let trusted: Bool
+
+    var body: some View {
+        Image(nsImage: NSApp.applicationIconImage)
+            .resizable()
+            .frame(width: 96, height: 96)
+            .overlay(alignment: .bottomTrailing) {
+                Image(systemName: trusted ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
+                    .font(.system(size: 34))
+                    .foregroundStyle(.white, trusted ? Color.green : Color.orange)
+                    .background(Circle().fill(Color(nsColor: .windowBackgroundColor)).padding(1))
+                    .offset(x: 6, y: 4)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(trusted ? "Permission given" : "Permission not given yet")
     }
 }

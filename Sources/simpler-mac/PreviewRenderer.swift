@@ -117,7 +117,7 @@ enum PreviewRenderer {
         var settings: [(String, SettingsSection, AppModel, [(String, NSAppearance.Name)])] = [
             ("settings-general", .general, model(trusted: true), looks),
             ("settings-system-access-needs-permission", .systemAccess, model(trusted: false), looks),
-            ("settings-system-access-after-allow-pressed", .systemAccess, model(trusted: false, asked: true), [("light", .aqua)]),
+            ("settings-system-access-after-button-pressed", .systemAccess, model(trusted: false, asked: true), looks),
             ("settings-system-access-allowed", .systemAccess, model(trusted: true), looks),
         ]
         for info in mixedModel.simplifications.infos {
@@ -155,6 +155,10 @@ enum PreviewRenderer {
             saveSettings("settings-window-minimum-\(name)", section, model(trusted: true, activity: sample),
                          [("light", .aqua)], size: SettingsRootView.minimumSize)
         }
+        for (name, trusted, asked) in [("needs-permission", false, false), ("after-button-pressed", false, true)] {
+            saveSettings("settings-window-minimum-system-access-\(name)", .systemAccess,
+                         model(trusted: trusted, asked: asked), looks, size: SettingsRootView.minimumSize)
+        }
         saveSettings("settings-window-minimum-\(DesktopClickKeepsWindowsSimplification.info.id)",
                      .simplification(DesktopClickKeepsWindowsSimplification.info.id), mixedModel, [("light", .aqua)],
                      size: SettingsRootView.minimumSize)
@@ -165,16 +169,44 @@ enum PreviewRenderer {
             GeneralSettingsView(updater: .unavailable(), showsUpdatesForPreview: true).frame(width: detailWidth),
             size: CGSize(width: detailWidth, height: 360), defaults: defaults, appearance: .darkAqua))
 
-        // System Access in full, every line, as it scrolls in the window.
+        // System Access with its details open, as it scrolls in the window.
         for (name, trusted) in [("needs-permission", false), ("allowed", true)] {
             for (look, appearance) in looks {
-                save("settings-system-access-full-page-\(name)-\(look)", window(
-                    SystemAccessSettingsView(controller: model(trusted: trusted).simplifications)
+                let pageModel = model(trusted: trusted)
+                save("settings-system-access-details-\(name)-\(look)", window(
+                    SystemAccessSettingsView(
+                        controller: pageModel.simplifications, helper: pageModel.accessHelper, showsDetails: true)
                         .frame(width: detailWidth),
-                    size: CGSize(width: detailWidth, height: trusted ? 470 : 740), defaults: defaults,
+                    size: CGSize(width: detailWidth, height: trusted ? 480 : 540), defaults: defaults,
                     appearance: appearance))
             }
         }
+
+        // The floating helper beside System Settings: the hint, with the switch drawn off and
+        // on (it flips between the two), and the success state. On a plain backdrop, since it
+        // floats over whatever is behind it.
+        let helperStates: [(String, Bool, Bool?)] = [
+            ("hint-switch-off", false, false), ("hint-switch-on", false, true), ("success", true, nil),
+        ]
+        for (name, success, frozen) in helperStates {
+            for (look, appearance) in looks {
+                save("access-helper-\(name)-\(look)", window(
+                    AccessHelperView(
+                        success: success, listedName: "Simpler Mac", icon: NSApp.applicationIconImage,
+                        bundleURL: Bundle.main.bundleURL, frozenSwitch: frozen)
+                        .padding(28)
+                        .background(Color.primary.opacity(0.08)),
+                    size: nil, defaults: defaults, appearance: appearance))
+            }
+        }
+        // A copy updated across the rename keeps its old file name, and the list shows that.
+        save("access-helper-hint-old-file-name-light", window(
+            AccessHelperView(
+                success: false, listedName: "mac-simplifying-tweaks", icon: NSApp.applicationIconImage,
+                bundleURL: Bundle.main.bundleURL, frozenSwitch: false)
+                .padding(28)
+                .background(Color.primary.opacity(0.08)),
+            size: nil, defaults: defaults, appearance: .aqua))
 
         // The menu bar item on and off, on a light and a dark bar.
         save("menubar-icon", image(MenuBarIconStrip(), size: CGSize(width: 520, height: 120)))

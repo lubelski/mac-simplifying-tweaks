@@ -117,6 +117,7 @@ struct SettingsRootView: View {
     var previewBuild: BuildInfo?
     @AppStorage(Self.selectedSectionKey) private var storedSection: String = SettingsSection.general.rawValue
     @Environment(\.isRenderingPreview) private var rendering
+    @Environment(\.openSettings) private var openSettings
 
     private var section: SettingsSection {
         SettingsSection.stored(storedSection, simplifications: model.simplifications.infos)
@@ -198,11 +199,13 @@ struct SettingsRootView: View {
     @ViewBuilder private var detail: some View {
         switch section {
         case .general: GeneralSettingsView(updater: model.updater)
-        case .systemAccess: SystemAccessSettingsView(controller: model.simplifications)
+        case .systemAccess: SystemAccessSettingsView(controller: model.simplifications, helper: model.accessHelper)
         case .simplification(let id):
             if let info = model.simplifications.infos.first(where: { $0.id == id }) {
                 SimplificationPageView(info: info, controller: model.simplifications) {
+                    // Show Me How… leads into the guided grant, from the System Access page.
                     storedSection = SettingsSection.systemAccess.rawValue
+                    model.accessHelper.start(showSettings: { openSettings() })
                 }
                     // A new page starts at its top, not where the last one was scrolled to.
                     .id(id)
@@ -342,7 +345,7 @@ struct GeneralSettingsView: View {
 struct SimplificationPageView: View {
     let info: SimplificationInfo
     let controller: SimplificationController
-    /// Opens the System Access page.
+    /// Opens the System Access page and starts the guided grant.
     let showSystemAccess: () -> Void
 
     var body: some View {

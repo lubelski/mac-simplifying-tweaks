@@ -16,7 +16,9 @@ struct MenuPanel: View {
                 .font(.headline)
             if model.simplifications.needsPermission {
                 SystemAccessNeededCallout {
+                    // Opens System Access and starts the guided grant from there.
                     show(.systemAccess)
+                    model.accessHelper.start(showSettings: { openSettings() })
                 }
             }
             ForEach(model.simplifications.infos) { info in

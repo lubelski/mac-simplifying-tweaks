@@ -10,12 +10,15 @@ final class AppModel {
     let simplifications: SimplificationController
     let log: ActivityLog
     let updater: AppUpdater
+    /// The guided grant of system access, from Settings, System Access.
+    let accessHelper: AccessHelper
     @ObservationIgnored private var permissionTimer: Timer?
 
     init(simplifications: SimplificationController, log: ActivityLog, updater: AppUpdater) {
         self.simplifications = simplifications
         self.log = log
         self.updater = updater
+        accessHelper = AccessHelper(controller: simplifications)
     }
 
     /// The running app: the real simplifications, Accessibility access, and preferences.
@@ -48,7 +51,10 @@ final class AppModel {
         NotificationCenter.default.addObserver(
             forName: NSApplication.willTerminateNotification, object: nil, queue: .main
         ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.simplifications.stopAll() }
+            MainActor.assumeIsolated {
+                self?.accessHelper.cancel()
+                self?.simplifications.stopAll()
+            }
         }
     }
 }
