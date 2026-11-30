@@ -69,6 +69,8 @@ Agents may merge their own pull requests autonomously in this project (owner's d
   says what passed, what was not run, and what is left to try on screen.
 - Squash-merge by default. The permission to merge is not a duty to merge a change with
   unresolved risks or failing checks.
+- A pull request that changes this file is not covered. The owner approves it, and a session
+  that changes agent rules deploys it (owner's direction, 2026-11-29).
 
 ## Updates and releases
 
