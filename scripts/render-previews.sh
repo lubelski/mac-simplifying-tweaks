@@ -14,4 +14,4 @@ cd "$(dirname "$0")/.."
 OUT="${1:-build/renders}"
 ./scripts/bundle.sh >/dev/null
 rm -rf "$OUT"
-build/mac-simplifying-tweaks.app/Contents/MacOS/mac-simplifying-tweaks --render-previews "$OUT"
+"build/Simpler Mac.app/Contents/MacOS/simpler-mac" --render-previews "$OUT"

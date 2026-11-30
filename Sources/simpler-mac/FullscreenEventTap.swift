@@ -1,6 +1,6 @@
 import AppKit
 import ApplicationServices
-import MacSimplifyingTweaksCore
+import SimplerMacCore
 
 /// The first two layers of Block full screen: an event tap that sees every left click and key
 /// press before the app under it does, and drops the ones `FullscreenEventFilter` says would

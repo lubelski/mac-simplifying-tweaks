@@ -1,10 +1,10 @@
 import AppKit
-import MacSimplifyingTweaksCore
+import SimplerMacCore
 import SwiftUI
 
 /// The app's scenes: the menu bar item with its panel, and Settings. Started from
 /// `main.swift`, which handles `--render-previews` first.
-struct MacSimplifyingTweaksApp: App {
+struct SimplerMacApp: App {
     @State private var model = AppModel.live()
 
     var body: some Scene {

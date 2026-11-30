@@ -1,5 +1,5 @@
 import AppKit
-import MacSimplifyingTweaksCore
+import SimplerMacCore
 import SwiftUI
 
 /// One tweak: its name, its sentence, its switch, and a word when it waits for permission.

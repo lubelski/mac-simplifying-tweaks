@@ -29,9 +29,9 @@ More tweaks will follow, each one a switch in the same list.
 
 ```sh
 swift build && swift test
-scripts/bundle.sh            # builds build/mac-simplifying-tweaks.app, launches nothing
+scripts/bundle.sh            # builds "build/Simpler Mac.app", launches nothing
 scripts/render-previews.sh   # draws the panel and Settings to build/renders, no window
-scripts/render-icon.sh       # redraws the app icon from Sources/MacSimplifyingTweaksCore/AppIconDrawing.swift
+scripts/render-icon.sh       # redraws the app icon from Sources/SimplerMacCore/AppIconDrawing.swift
 ```
 
 Run the built bundle, not `swift run`. The bundle carries the Info.plist that keeps the app out
@@ -40,13 +40,27 @@ of the Dock and the SDK stamp that gives it the current look.
 Releases are signed with a Developer ID, notarized, and published as GitHub Releases that the
 app updates from with Sparkle. `scripts/release.sh --check` says whether a Mac can release.
 
+## The rename
+
+Up to version 0.1.1 the app was `mac-simplifying-tweaks`, with the bundle ID
+`dev.lubelski.mac-simplifying-tweaks`. It is now `simpler-mac`, with the bundle ID
+`dev.lubelski.simpler-mac`. macOS sees a new bundle ID as a new app, so a copy that updates
+across the rename:
+
+- keeps its settings: the first launch copies them from the old preferences, once
+  (`SettingsCarryOver`);
+- asks for Accessibility access again, since macOS keys that grant on the bundle ID;
+- registers its own login item if the old app was set to open at login;
+- keeps its old file name, `mac-simplifying-tweaks.app`, because Sparkle installs an update
+  where the old copy was. Renaming it to `Simpler Mac.app` in Finder is safe.
+
 ## How it is built
 
-- `Sources/MacSimplifyingTweaksCore`: the `Tweak` protocol, the `TweakController` that starts
+- `Sources/SimplerMacCore`: the `Tweak` protocol, the `TweakController` that starts
   and stops tweaks from their switches and the Accessibility state, and the rules each tweak
   follows, such as which clicks and keys Block full screen drops. No UI and no system calls,
   so it is all tested.
-- `Sources/mac-simplifying-tweaks`: the app. The menu bar panel, Settings, the updater, and
+- `Sources/simpler-mac`: the app. The menu bar panel, Settings, the updater, and
   each tweak's system side: event taps and Accessibility calls.
 
 To add a tweak, write one type that conforms to `Tweak` in a file of its own, and add one line

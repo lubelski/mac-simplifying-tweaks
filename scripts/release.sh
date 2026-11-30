@@ -39,18 +39,18 @@
 #      so on a Mac that releases other apps this is the same key.
 #
 # Environment, all optional:
-#   MAC_SIMPLIFYING_TWEAKS_RELEASE_REPO     The GitHub repository that hosts releases. Defaults to
-#                                 lubelski/mac-simplifying-tweaks. Installed copies download the feed
+#   SIMPLER_MAC_RELEASE_REPO      The GitHub repository that hosts releases. Defaults to
+#                                 lubelski/simpler-mac. Installed copies download the feed
 #                                 and the zip without signing in, so it must be public.
 #   NOTARY_KEY_FILE               The API key's .p8 file, its key ID, and its issuer ID.
 #   NOTARY_KEY_ID                 Used only when all three are set, ahead of the conf file.
 #   NOTARY_ISSUER_ID
 #   NOTARY_CONF                   The file with the API key lines. Defaults to
 #                                 ~/.appstoreconnect/notary.conf.
-#   MAC_SIMPLIFYING_TWEAKS_NOTARY_PROFILE   The notarytool profile name, used when there is no API key.
+#   SIMPLER_MAC_NOTARY_PROFILE    The notarytool profile name, used when there is no API key.
 #                                 Defaults to AIMeter.
-#   MAC_SIMPLIFYING_TWEAKS_SPARKLE_KEY_FILE A file with the private signing key, instead of the Keychain.
-#   MAC_SIMPLIFYING_TWEAKS_PUBLIC_KEY       The public signing key, instead of scripts/sparkle-public-key.txt.
+#   SIMPLER_MAC_SPARKLE_KEY_FILE  A file with the private signing key, instead of the Keychain.
+#   SIMPLER_MAC_PUBLIC_KEY        The public signing key, instead of scripts/sparkle-public-key.txt.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -71,12 +71,12 @@ else
   [[ "$VERSION" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || usage
 fi
 
-REPO="${MAC_SIMPLIFYING_TWEAKS_RELEASE_REPO:-lubelski/mac-simplifying-tweaks}"
-NOTARY_PROFILE="${MAC_SIMPLIFYING_TWEAKS_NOTARY_PROFILE:-AIMeter}"
+REPO="${SIMPLER_MAC_RELEASE_REPO:-lubelski/simpler-mac}"
+NOTARY_PROFILE="${SIMPLER_MAC_NOTARY_PROFILE:-AIMeter}"
 TAG="v$VERSION"
 SPARKLE_BIN=.build/artifacts/sparkle/Sparkle/bin
 OUT=build/release
-ZIP="$OUT/mac-simplifying-tweaks-$VERSION.zip"
+ZIP="$OUT/simpler-mac-$VERSION.zip"
 
 fail() { echo "error: $*" >&2; exit 1; }
 
@@ -169,7 +169,7 @@ notary_works() { xcrun notarytool history "${NOTARY_ARGS[@]}" >/dev/null 2>&1; }
 
 # --- Checks, before anything is built ---
 
-PUBLIC_KEY="${MAC_SIMPLIFYING_TWEAKS_PUBLIC_KEY:-$(cat scripts/sparkle-public-key.txt 2>/dev/null || true)}"
+PUBLIC_KEY="${SIMPLER_MAC_PUBLIC_KEY:-$(cat scripts/sparkle-public-key.txt 2>/dev/null || true)}"
 
 if $CHECK_ONLY; then
   ready=true
@@ -235,12 +235,12 @@ fi
 
 # --- Build ---
 
-MAC_SIMPLIFYING_TWEAKS_VERSION="$VERSION" \
-MAC_SIMPLIFYING_TWEAKS_FEED_URL="https://github.com/$REPO/releases/latest/download/appcast.xml" \
-MAC_SIMPLIFYING_TWEAKS_PUBLIC_KEY="$PUBLIC_KEY" \
+SIMPLER_MAC_VERSION="$VERSION" \
+SIMPLER_MAC_FEED_URL="https://github.com/$REPO/releases/latest/download/appcast.xml" \
+SIMPLER_MAC_PUBLIC_KEY="$PUBLIC_KEY" \
   ./scripts/bundle.sh
 
-APP="build/mac-simplifying-tweaks.app"
+APP="build/Simpler Mac.app"
 rm -rf "$OUT"
 mkdir -p "$OUT"
 
@@ -262,7 +262,7 @@ fi
 
 ditto -c -k --keepParent "$APP" "$ZIP"
 KEY_ARGS=()
-[[ -n "${MAC_SIMPLIFYING_TWEAKS_SPARKLE_KEY_FILE:-}" ]] && KEY_ARGS=(--ed-key-file "$MAC_SIMPLIFYING_TWEAKS_SPARKLE_KEY_FILE")
+[[ -n "${SIMPLER_MAC_SPARKLE_KEY_FILE:-}" ]] && KEY_ARGS=(--ed-key-file "$SIMPLER_MAC_SPARKLE_KEY_FILE")
 "$SPARKLE_BIN/generate_appcast" ${KEY_ARGS[@]+"${KEY_ARGS[@]}"} \
   --download-url-prefix "https://github.com/$REPO/releases/download/$TAG/" \
   --link "https://github.com/$REPO" \

@@ -37,3 +37,9 @@ public enum GeneralPreference {
     /// the person flips it. Nothing else turns it on.
     public static let openAtLoginKey = "OpenAtLogin"
 }
+
+/// Keys for the app's Accessibility bookkeeping.
+public enum AccessibilityPreference {
+    /// Set once macOS's own request for Accessibility access has been shown.
+    public static let requestedKey = "AccessibilityRequested"
+}

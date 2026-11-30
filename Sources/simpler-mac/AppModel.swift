@@ -1,5 +1,5 @@
 import AppKit
-import MacSimplifyingTweaksCore
+import SimplerMacCore
 import Observation
 
 /// Everything the scenes share: the tweaks and their switches, the activity log, and the

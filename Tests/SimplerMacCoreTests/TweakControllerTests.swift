@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import MacSimplifyingTweaksCore
+@testable import SimplerMacCore
 
 @MainActor
 private final class StandInPermission: AccessibilityPermission {
@@ -34,7 +34,7 @@ private final class NoPermissionTweak: Tweak {
 @MainActor
 @Suite struct TweakControllerTests {
     private func freshDefaults() -> UserDefaults {
-        let name = "dev.lubelski.mac-simplifying-tweaks.tests.\(UUID().uuidString)"
+        let name = "dev.lubelski.simpler-mac.tests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: name)!
         defaults.removePersistentDomain(forName: name)
         return defaults

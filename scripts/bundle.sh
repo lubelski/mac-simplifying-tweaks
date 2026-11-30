@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Builds mac-simplifying-tweaks.app into ./build. It installs nothing and launches nothing.
+# Builds "Simpler Mac.app" into ./build. It installs nothing and launches nothing.
 #
 # Environment, all optional:
-#   MAC_SIMPLIFYING_TWEAKS_VERSION           The version to show, such as 1.2.0. Defaults to the latest
-#                                  v* tag, or 0.1 without one.
-#   MAC_SIMPLIFYING_TWEAKS_FEED_URL          The Sparkle feed. Set by scripts/release.sh, together with
-#   MAC_SIMPLIFYING_TWEAKS_PUBLIC_KEY        the public key that updates are signed with. A build
-#                                  without these two never updates itself.
-#   MAC_SIMPLIFYING_TWEAKS_SIGNING_IDENTITY  The signing identity. See "Sign" below for the default.
+#   SIMPLER_MAC_VERSION           The version to show, such as 1.2.0. Defaults to the latest
+#                                 v* tag, or 0.1 without one.
+#   SIMPLER_MAC_FEED_URL          The Sparkle feed. Set by scripts/release.sh, together with
+#   SIMPLER_MAC_PUBLIC_KEY        the public key that updates are signed with. A build
+#                                 without these two never updates itself.
+#   SIMPLER_MAC_SIGNING_IDENTITY  The signing identity. See "Sign" below for the default.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -17,17 +17,20 @@ if [[ -z "${DEVELOPER_DIR:-}" && -d /Applications/Xcode.app ]]; then
 fi
 
 swift build -c release --arch arm64
-BIN="$(swift build -c release --arch arm64 --show-bin-path)/mac-simplifying-tweaks"
+BIN="$(swift build -c release --arch arm64 --show-bin-path)/simpler-mac"
 
-APP="build/mac-simplifying-tweaks.app"
+# The file is named for the app, as a person sees it in Applications. It must stay
+# "<CFBundleName>.app": copies from before the rename have another bundle ID and file name,
+# and Sparkle finds the new app in an update by its CFBundleName.
+APP="build/Simpler Mac.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Frameworks"
-cp "$BIN" "$APP/Contents/MacOS/mac-simplifying-tweaks"
+cp "$BIN" "$APP/Contents/MacOS/simpler-mac"
 
 # Sparkle, the updater. SwiftPM builds it next to the binary but does not know about app
 # bundles, so copy it in and tell the binary where to find it.
 ditto "$(dirname "$BIN")/Sparkle.framework" "$APP/Contents/Frameworks/Sparkle.framework"
-install_name_tool -add_rpath @executable_path/../Frameworks "$APP/Contents/MacOS/mac-simplifying-tweaks"
+install_name_tool -add_rpath @executable_path/../Frameworks "$APP/Contents/MacOS/simpler-mac"
 
 # SwiftPM writes the deployment target into the binary's SDK field. macOS reads that field
 # to decide whether to run the app in a compatibility mode for older apps, so stamp the
@@ -35,8 +38,8 @@ install_name_tool -add_rpath @executable_path/../Frameworks "$APP/Contents/MacOS
 MIN_OS=27.0
 SDK_VERSION="$(xcrun --sdk macosx --show-sdk-version)"
 xcrun vtool -set-build-version macos "$MIN_OS" "$SDK_VERSION" -replace \
-  -output "$APP/Contents/MacOS/mac-simplifying-tweaks" "$APP/Contents/MacOS/mac-simplifying-tweaks"
-STAMPED="$(xcrun vtool -show-build "$APP/Contents/MacOS/mac-simplifying-tweaks" | awk '$1 == "sdk" { print $2 }')"
+  -output "$APP/Contents/MacOS/simpler-mac" "$APP/Contents/MacOS/simpler-mac"
+STAMPED="$(xcrun vtool -show-build "$APP/Contents/MacOS/simpler-mac" | awk '$1 == "sdk" { print $2 }')"
 if [[ "$STAMPED" != "$SDK_VERSION" ]]; then
   echo "error: the binary is stamped with SDK '$STAMPED', expected '$SDK_VERSION'" >&2
   exit 1
@@ -77,14 +80,14 @@ fi
 # The version comes from the latest release tag. The build number is the number of commits,
 # which only grows on main. Sparkle compares build numbers to find a newer build.
 LATEST_TAG="$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)"
-VERSION="${MAC_SIMPLIFYING_TWEAKS_VERSION:-${LATEST_TAG#v}}"
+VERSION="${SIMPLER_MAC_VERSION:-${LATEST_TAG#v}}"
 VERSION="${VERSION:-0.1}"
 BUILD_NUMBER="$(git rev-list --count HEAD 2>/dev/null || echo 1)"
 
 UPDATER_KEYS=""
-if [[ -n "${MAC_SIMPLIFYING_TWEAKS_FEED_URL:-}" && -n "${MAC_SIMPLIFYING_TWEAKS_PUBLIC_KEY:-}" ]]; then
-  UPDATER_KEYS="<key>SUFeedURL</key><string>$MAC_SIMPLIFYING_TWEAKS_FEED_URL</string>
-  <key>SUPublicEDKey</key><string>$MAC_SIMPLIFYING_TWEAKS_PUBLIC_KEY</string>
+if [[ -n "${SIMPLER_MAC_FEED_URL:-}" && -n "${SIMPLER_MAC_PUBLIC_KEY:-}" ]]; then
+  UPDATER_KEYS="<key>SUFeedURL</key><string>$SIMPLER_MAC_FEED_URL</string>
+  <key>SUPublicEDKey</key><string>$SIMPLER_MAC_PUBLIC_KEY</string>
   <key>SUEnableAutomaticChecks</key><true/>
   <key>SUAutomaticallyUpdate</key><true/>"
 fi
@@ -96,14 +99,14 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <dict>
   <key>CFBundleName</key><string>Simpler Mac</string>
   <key>CFBundleDisplayName</key><string>Simpler Mac</string>
-  <key>CFBundleIdentifier</key><string>dev.lubelski.mac-simplifying-tweaks</string>
-  <key>CFBundleExecutable</key><string>mac-simplifying-tweaks</string>
+  <key>CFBundleIdentifier</key><string>dev.lubelski.simpler-mac</string>
+  <key>CFBundleExecutable</key><string>simpler-mac</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundleIconName</key><string>AppIcon</string>
   <key>CFBundleShortVersionString</key><string>$VERSION</string>
   <key>CFBundleVersion</key><string>$BUILD_NUMBER</string>
-  <key>MacSimplifyingTweaksGitCommit</key><string>$GIT_COMMIT</string>
+  <key>SimplerMacGitCommit</key><string>$GIT_COMMIT</string>
   <key>LSMinimumSystemVersion</key><string>$MIN_OS</string>
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
@@ -113,20 +116,20 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 PLIST
 
 # Sign. The identity is the first of these that exists:
-#   1. MAC_SIMPLIFYING_TWEAKS_SIGNING_IDENTITY, when it is set.
+#   1. SIMPLER_MAC_SIGNING_IDENTITY, when it is set.
 #   2. A Developer ID Application certificate in the keychain, so macOS on another Mac opens
 #      the app and notarization accepts it.
-#   3. This Mac's self-signed "mac-simplifying-tweaks development" certificate, if one was
+#   3. This Mac's self-signed "simpler-mac development" certificate, if one was
 #      made, so every build has the same identity and macOS keeps the Accessibility grant it
 #      gave an earlier build. AGENTS.md says when to make one.
 #   4. Ad hoc.
 DEVELOPER_ID="$(security find-identity -v -p codesigning 2>/dev/null | awk -F'"' '/Developer ID Application/ { print $2; exit }')"
-if [[ -n "${MAC_SIMPLIFYING_TWEAKS_SIGNING_IDENTITY:-}" ]]; then
-  IDENTITY="$MAC_SIMPLIFYING_TWEAKS_SIGNING_IDENTITY"
+if [[ -n "${SIMPLER_MAC_SIGNING_IDENTITY:-}" ]]; then
+  IDENTITY="$SIMPLER_MAC_SIGNING_IDENTITY"
 elif [[ -n "$DEVELOPER_ID" ]]; then
   IDENTITY="$DEVELOPER_ID"
-elif security find-certificate -c "mac-simplifying-tweaks development" >/dev/null 2>&1; then
-  IDENTITY="mac-simplifying-tweaks development"
+elif security find-certificate -c "simpler-mac development" >/dev/null 2>&1; then
+  IDENTITY="simpler-mac development"
 else
   IDENTITY="-"
 fi
