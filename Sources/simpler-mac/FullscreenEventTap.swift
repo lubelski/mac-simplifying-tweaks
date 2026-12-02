@@ -23,6 +23,8 @@ final class FullscreenEventTap: @unchecked Sendable {
     private let ownProcessID = ProcessInfo.processInfo.processIdentifier
     private var filter = FullscreenEventFilter(ownProcessID: ProcessInfo.processInfo.processIdentifier)
     private var lastElement: AXUIElement?
+    /// Whether `lastElement` listed the app's own zoom among its actions.
+    private var lastElementCanZoom = false
     // Set on the main thread before the tap's thread starts, and cleared after it stops.
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
@@ -120,8 +122,10 @@ final class FullscreenEventTap: @unchecked Sendable {
                 // A window of this app's could have appeared since the list was read. Asking
                 // for the owner stays in this process and runs no views.
                 guard AX.pid(element) != ownProcessID else { return nil }
+                let described = AX.describe(element)
                 lastElement = element
-                return AX.describe(element)
+                lastElementCanZoom = described?.canZoom ?? false
+                return described
             })
         switch decision {
         case .pass:
@@ -134,7 +138,7 @@ final class FullscreenEventTap: @unchecked Sendable {
             return nil
         case .swallowAndZoom:
             if let button = lastElement {
-                zoom(from: button)
+                zoom(from: button, listedZoom: lastElementCanZoom)
             }
             return nil
         }
@@ -156,19 +160,35 @@ final class FullscreenEventTap: @unchecked Sendable {
 
     /// Zooms the window whose green button was clicked: the button's own zoom when it has one,
     /// else the window resized to fill its screen's free area.
-    private func zoom(from button: AXUIElement) {
+    ///
+    /// The app's zoom toggles, so a second click puts the window back. AppKit answers the zoom
+    /// only once its slide has finished, which can take longer than `AX.timeout`, so an
+    /// unanswered zoom is left alone: filling the screen then would undo a zoom back to the
+    /// earlier size (`FullscreenEventFilter.fillsScreenAfterZoom`).
+    private func zoom(from button: AXUIElement, listedZoom: Bool) {
         let report = report
         // AXUIElement is a thread-safe CF type; the main thread uses it next.
         nonisolated(unsafe) let button = button
         DispatchQueue.main.async {
             MainActor.assumeIsolated {
                 let pid = AX.pid(button) ?? 0
-                if AXUIElementPerformAction(button, AX.zoomWindow as CFString) != .success,
+                let answer = Self.answer(to: AXUIElementPerformAction(button, AX.zoomWindow as CFString))
+                if FullscreenEventFilter.fillsScreenAfterZoom(answer: answer, buttonListedZoom: listedZoom),
                    let window = AX.value(button, kAXWindowAttribute), CFGetTypeID(window) == AXUIElementGetTypeID() {
                     Self.fillScreen(window as! AXUIElement)
                 }
                 report(.click(appPID: pid))
             }
+        }
+    }
+
+    /// The zoom's result, in the rules' terms.
+    private static func answer(to result: AXError) -> FullscreenEventFilter.ZoomAnswer {
+        switch result {
+        case .success: .zoomed
+        case .cannotComplete: .noAnswer
+        case .actionUnsupported: .cannotZoom
+        default: .failed
         }
     }
 

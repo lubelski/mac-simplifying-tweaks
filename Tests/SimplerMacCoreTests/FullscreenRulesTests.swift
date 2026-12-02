@@ -157,6 +157,23 @@ import Testing
         #expect(!Self.zoomButton.canZoom)
         #expect(!ElementUnderPointer(role: "AXImage", subrole: "AXFullScreenButton", processID: 1).isFullScreenButton)
     }
+
+    @Test func aButtonThatZoomsIsLeftToZoomEvenWhenTheAnswerIsLate() {
+        // AppKit answers a zoom only after its slide, which can outlast this app's wait. The
+        // window is zooming, perhaps back to its earlier size, so filling the screen would undo it.
+        for listed in [true, false] {
+            #expect(!FullscreenEventFilter.fillsScreenAfterZoom(answer: .zoomed, buttonListedZoom: listed))
+            #expect(!FullscreenEventFilter.fillsScreenAfterZoom(answer: .noAnswer, buttonListedZoom: listed))
+        }
+        // A button that offered the zoom and then failed some other way is left alone too.
+        #expect(!FullscreenEventFilter.fillsScreenAfterZoom(answer: .failed, buttonListedZoom: true))
+    }
+
+    @Test func theScreenIsFilledOnlyWhenTheAppHasNoZoom() {
+        #expect(FullscreenEventFilter.fillsScreenAfterZoom(answer: .cannotZoom, buttonListedZoom: true))
+        #expect(FullscreenEventFilter.fillsScreenAfterZoom(answer: .cannotZoom, buttonListedZoom: false))
+        #expect(FullscreenEventFilter.fillsScreenAfterZoom(answer: .failed, buttonListedZoom: false))
+    }
 }
 
 @Suite struct FullscreenRestorePolicyTests {

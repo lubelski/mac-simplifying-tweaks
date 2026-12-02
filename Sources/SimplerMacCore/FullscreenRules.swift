@@ -99,7 +99,9 @@ public enum EventDecision: Sendable, Equatable {
 ///
 /// - A left click on a window's green full screen button is dropped and becomes a zoom. Its
 ///   mouse-up is dropped too, so the app never sees half a click. With Option held the green
-///   button already zooms, so the click goes through.
+///   button already zooms, so the click goes through. The zoom is the app's own, so a second
+///   click puts the window back. This app resizes the window itself only when the app has no
+///   zoom (`fillsScreenAfterZoom`).
 /// - Control-Command-F and Globe-F, the system's full screen shortcuts, are dropped, along with
 ///   their key-ups and repeats. Globe-Control-F, which tiles a window to fill the screen, goes
 ///   through.
@@ -165,6 +167,37 @@ public struct FullscreenEventFilter: Sendable {
             return .pass
         case .keyUp(let keyCode):
             return swallowedKeyCodes.remove(keyCode) != nil ? .swallow : .pass
+        }
+    }
+
+    /// How the app answered when asked to zoom a window from its green button (`AXZoomWindow`).
+    public enum ZoomAnswer: Sendable, Equatable {
+        /// It zoomed the window.
+        case zoomed
+        /// No answer in time. AppKit answers only once the zoom has finished, and its zoom
+        /// slides for up to 0.35 seconds, longer than this app waits for an answer. So no answer
+        /// usually means the window is zooming.
+        case noAnswer
+        /// The app said the button cannot zoom.
+        case cannotZoom
+        /// Any other error, such as the button having gone away.
+        case failed
+    }
+
+    /// Whether to resize the window to fill the screen's free area after asking its green
+    /// button to zoom, given how the app answered and whether the button listed the zoom among
+    /// its actions when it was clicked.
+    ///
+    /// Only when the app has no zoom of its own. A zoom toggles: on a zoomed window it puts back
+    /// the size from before. Filling the screen after the app has zoomed would undo that, so
+    /// the window would shrink and then grow straight back. So a zoom that worked or went
+    /// unanswered is left alone, even from a button that did not list it, since reading the
+    /// list can fail too.
+    public static func fillsScreenAfterZoom(answer: ZoomAnswer, buttonListedZoom: Bool) -> Bool {
+        switch answer {
+        case .zoomed, .noAnswer: false
+        case .cannotZoom: true
+        case .failed: !buttonListedZoom
         }
     }
 }
