@@ -11,6 +11,7 @@ enum SimplificationRegistry {
         KeepStageManagerOffSimplification.self,
         KeepDockAsItIsSimplification.self,
         TurnOffScreenCornersSimplification.self,
+        HideAskSiriSimplification.self,
     ]
 
     /// The live simplifications, which act on the Mac once started.
