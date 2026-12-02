@@ -13,8 +13,9 @@ menu bar or from its own page in Settings.
 The first simplification is **Block full screen**: it stops windows from filling the whole
 screen by accident. macOS has no setting for that, so it works in three layers:
 
-1. A click on a window's green button zooms the window to fill the screen's free area instead
-   of taking it into full screen.
+1. A click on a window's green button zooms the window instead of taking it into full screen,
+   as Option-clicking it does. In most apps that fills the screen's free area. A second click
+   puts the window back to its earlier size.
 2. The full screen shortcuts, Control-Command-F and Globe-F, do nothing.
 3. A window that goes full screen another way, such as from the View menu or a video's full
    screen button, is brought straight back out.
@@ -59,6 +60,18 @@ off is the point of that switch. None of the four needs Accessibility access.
 The menu bar item is the app icon's switch. It shows on (knob at the right, like the icon)
 while at least one simplification is working, and off (a hollow knob at the left) while
 none is, such as while the app waits for access.
+
+## Working in this repo
+
+- Make a worktree from `origin/main` (`git worktree add .wt/wt-NN -b <branch> origin/main`).
+  `swift build && swift test` takes under a minute and needs no screen.
+- `AX.timeout` (0.25 s) is set on the system-wide element, so it applies to every Accessibility
+  call this app makes. An app answers only once its main thread is free: a zoom, for one, is
+  answered after its slide of up to 0.35 s, so the call reports no answer though it worked.
+- To see what AppKit does with an Accessibility action without touching a window,
+  `dyld_info -disassemble /System/Library/Frameworks/AppKit.framework/Versions/C/AppKit` reads
+  it from the shared cache. Calls show as stub addresses. A small program that loads AppKit
+  and reads the `adrp`/`add` pair at a stub (plus AppKit's slide) gets the selector's name.
 
 ## Build
 
