@@ -170,18 +170,20 @@ private final class FakePreferenceStore: PreferenceStore {
         #expect(PreferenceValue(propertyList: NSNumber(value: 3)) == .int(3))
         #expect(PreferenceValue(propertyList: NSNumber(value: 0.5)) == .double(0.5))
         #expect(PreferenceValue(propertyList: "text") == .string("text"))
-        #expect(PreferenceValue(propertyList: [1, 2]) == nil)
+        #expect(PreferenceValue(propertyList: [1, 2] as NSArray) == .array([.int(1), .int(2)]))
+        #expect(PreferenceValue(propertyList: ["a": 1] as NSDictionary) == nil)
+        #expect(PreferenceValue(propertyList: [1, ["a": 1]] as NSArray) == nil)
         let written = PreferenceValue.bool(false).propertyList as! NSNumber
         #expect(CFGetTypeID(written) == CFBooleanGetTypeID())
     }
 
-    /// The four start off, so nothing on the Mac changes until the person chooses, and none
-    /// waits for Accessibility access.
-    @Test func theFourStartOffAndNeedNoAccess() {
+    /// The settings simplifications start off, so nothing on the Mac changes until the person
+    /// chooses, and none waits for Accessibility access.
+    @Test func theSettingsStartOffAndNeedNoAccess() {
         let infos = PreferenceChangeSpec.all.map(\.info)
-        #expect(infos.count == 4)
+        #expect(infos.count == 5)
         #expect(infos.allSatisfy { !$0.isOnByDefault && !$0.needsAccessibility })
-        #expect(Set(infos.map(\.id)).count == 4)
+        #expect(Set(infos.map(\.id)).count == 5)
         #expect(!infos.map(\.id).contains(SimplificationInfo.blockFullscreen.id))
         #expect(PreferenceChangeSpec.keepStageManagerOff.changedElsewhere == .putBack)
         #expect(PreferenceChangeSpec.turnOffScreenCorners.changes.count == 8)
@@ -197,6 +199,92 @@ private final class FakePreferenceStore: PreferenceStore {
         #expect(infos.allSatisfy { $0.shortName.count <= 16 && !$0.shortName.isEmpty })
         #expect(Set(infos.map(\.shortName)).count == infos.count)
         #expect(infos.allSatisfy { $0.symbolName != "switch.2" })
+    }
+
+    // MARK: Hide Ask Siri
+
+    private var appleMenuKey: PreferenceKey { PreferenceKey(PreferenceKey.globalDomain, "NSAppleMenuAllowedItems") }
+
+    /// The exact list from the workaround's published form, as `defaults write -g … -array -int …`.
+    private let publishedList = [
+        0, 1936680564, 1634760558, 1702390132, 1819239265, 1819239275, 1819240303, 1919706991,
+        1919118964, 1920103284, 1919251316, 1920164974, 1936225652, 1936483696, 1936749167, 1937339251,
+    ]
+
+    @Test func theAppleMenuListIsThePublishedOne() {
+        #expect(PreferenceChangeSpec.fourCharCode("soft") == 1936680564)
+        #expect(PreferenceChangeSpec.allAppleMenuItems == publishedList.map(PreferenceValue.int))
+        let spec = PreferenceChangeSpec.hideAskSiri
+        #expect(spec.changes.count == 1)
+        #expect(spec.changes[0].key == appleMenuKey)
+        #expect(spec.changes[0].value == .array(publishedList.map(PreferenceValue.int)))
+        #expect(!spec.restartsDock)
+        #expect(spec.changedElsewhere == .handBack)
+    }
+
+    /// Not set before: on writes the list to the global domain, and off deletes it again.
+    @Test func hideAskSiriWritesTheListAndOffDeletesIt() {
+        let store = FakePreferenceStore()
+        let changer = PreferenceChanger(spec: .hideAskSiri, store: store, defaults: freshDefaults())
+        #expect(changer.turnOn() == .applied(changed: true))
+        #expect(store.read(appleMenuKey) == .value(.array(PreferenceChangeSpec.allAppleMenuItems)))
+        #expect(changer.saved?.entries.first?.old == nil)
+        #expect(changer.check() == .holds)
+        #expect(changer.turnOff())
+        #expect(store.read(appleMenuKey) == .missing)
+    }
+
+    /// Already set to the same list, such as by hand in Terminal: on writes nothing, and off
+    /// puts back what it found, which is that same list, so the key stays set.
+    @Test func hideAskSiriKeepsAListSetBefore() {
+        let store = FakePreferenceStore()
+        store.values[appleMenuKey] = .value(.array(publishedList.map(PreferenceValue.int)))
+        let changer = PreferenceChanger(spec: .hideAskSiri, store: store, defaults: freshDefaults())
+        #expect(changer.turnOn() == .applied(changed: false))
+        #expect(store.writes == 0)
+        #expect(!changer.turnOff())
+        #expect(store.writes == 0)
+        #expect(store.read(appleMenuKey) == .value(.array(publishedList.map(PreferenceValue.int))))
+    }
+
+    /// A shorter list set before, which hides Apple menu items, is replaced while the switch is
+    /// on and comes back exactly when it turns off.
+    @Test func hideAskSiriPutsBackADifferentList() {
+        let store = FakePreferenceStore()
+        let before = PreferenceValue.array([.int(0), .int(PreferenceChangeSpec.fourCharCode("apwn"))])
+        store.values[appleMenuKey] = .value(before)
+        let changer = PreferenceChanger(spec: .hideAskSiri, store: store, defaults: freshDefaults())
+        #expect(changer.turnOn() == .applied(changed: true))
+        #expect(changer.saved?.entries.first?.old == before)
+        #expect(changer.turnOff())
+        #expect(store.read(appleMenuKey) == .value(before))
+    }
+
+    /// The list deleted by hand while the switch is on is the person's choice: the switch hands
+    /// it back and writes nothing.
+    @Test func hideAskSiriHandsBackAListDeletedElsewhere() {
+        let store = FakePreferenceStore()
+        let changer = PreferenceChanger(spec: .hideAskSiri, store: store, defaults: freshDefaults())
+        _ = changer.turnOn()
+        store.values[appleMenuKey] = .missing
+        let writes = store.writes
+        #expect(changer.check() == .changedElsewhere([appleMenuKey]))
+        #expect(store.writes == writes)
+        #expect(!changer.turnOff())
+        #expect(store.read(appleMenuKey) == .missing)
+    }
+
+    /// Arrays mean the same item by item, in order, with numbers and Booleans alike.
+    @Test func arraysCompareItemByItem() {
+        #expect(PreferenceValue.array([.int(1), .int(0)]).means(.array([.bool(true), .bool(false)])))
+        #expect(!PreferenceValue.array([.int(1), .int(2)]).means(.array([.int(2), .int(1)])))
+        #expect(!PreferenceValue.array([.int(1)]).means(.array([.int(1), .int(1)])))
+        #expect(!PreferenceValue.array([.int(1)]).means(.int(1)))
+        let list = PreferenceValue.array([.int(0), .bool(true), .string("a")])
+        let written = list.propertyList as! NSArray
+        #expect(PreferenceValue(propertyList: written) == list)
+        let data = try! JSONEncoder().encode(SavedPreferences(entries: [.init(key: appleMenuKey, old: list)]))
+        #expect(try! JSONDecoder().decode(SavedPreferences.self, from: data).entries.first?.old == list)
     }
 
     /// The saved values live in Simpler Mac's own preferences under a stable key.

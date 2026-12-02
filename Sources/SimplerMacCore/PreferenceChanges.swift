@@ -12,6 +12,10 @@ public struct PreferenceKey: Hashable, Codable, Sendable, CustomStringConvertibl
     }
 
     public var description: String { "\(domain) \(key)" }
+
+    /// The global domain, which every app reads: `defaults -g`, or `NSGlobalDomain`. The
+    /// app's store reads and writes it as `kCFPreferencesAnyApplication`.
+    public static let globalDomain = "NSGlobalDomain"
 }
 
 /// A preference's value. Only the kinds these settings use. A value of a kind not listed
@@ -21,9 +25,12 @@ public enum PreferenceValue: Hashable, Codable, Sendable, CustomStringConvertibl
     case int(Int)
     case double(Double)
     case string(String)
+    /// A list of values of the kinds above, such as the Apple menu's list of allowed items.
+    case array([PreferenceValue])
 
     /// Reads a value as `CFPreferences` returns it. A Boolean stays a Boolean, so it is put
-    /// back as one. Nil for any other kind, such as an array.
+    /// back as one. An array reads when every item in it does. Nil for any other kind, such
+    /// as a dictionary or data.
     public init?(propertyList value: Any) {
         if let number = value as? NSNumber {
             if CFGetTypeID(number) == CFBooleanGetTypeID() {
@@ -35,6 +42,13 @@ public enum PreferenceValue: Hashable, Codable, Sendable, CustomStringConvertibl
             }
         } else if let string = value as? String {
             self = .string(string)
+        } else if let items = value as? [Any] {
+            var values: [PreferenceValue] = []
+            for item in items {
+                guard let value = PreferenceValue(propertyList: item) else { return nil }
+                values.append(value)
+            }
+            self = .array(values)
         } else {
             return nil
         }
@@ -47,16 +61,21 @@ public enum PreferenceValue: Hashable, Codable, Sendable, CustomStringConvertibl
         case .int(let value): NSNumber(value: value)
         case .double(let value): NSNumber(value: value)
         case .string(let value): value
+        case .array(let values): values.map(\.propertyList) as NSArray
         }
     }
 
     /// Whether two values mean the same to the app that reads them. `defaults write -int 0`
     /// and System Settings' Boolean false are the same setting, so numbers and Booleans
-    /// compare by number.
+    /// compare by number. Two arrays mean the same when they hold items that mean the same,
+    /// in the same order.
     public func means(_ other: PreferenceValue) -> Bool {
+        if case .array(let left) = self, case .array(let right) = other {
+            return left.count == right.count && zip(left, right).allSatisfy { $0.means($1) }
+        }
         switch (number, other.number) {
-        case let (left?, right?): left == right
-        default: self == other
+        case let (left?, right?): return left == right
+        default: return self == other
         }
     }
 
@@ -65,7 +84,7 @@ public enum PreferenceValue: Hashable, Codable, Sendable, CustomStringConvertibl
         case .bool(let value): value ? 1 : 0
         case .int(let value): Double(value)
         case .double(let value): value
-        case .string: nil
+        case .string, .array: nil
         }
     }
 
@@ -75,6 +94,7 @@ public enum PreferenceValue: Hashable, Codable, Sendable, CustomStringConvertibl
         case .int(let value): "\(value)"
         case .double(let value): "\(value)"
         case .string(let value): "\"\(value)\""
+        case .array(let values): "[\(values.map(\.description).joined(separator: ", "))]"
         }
     }
 }
@@ -94,7 +114,7 @@ public protocol PreferenceStore: AnyObject {
 public enum PreferenceRead: Equatable, Sendable {
     case missing
     case value(PreferenceValue)
-    /// Set, but to a kind this app cannot put back exactly, such as an array.
+    /// Set, but to a kind this app cannot put back exactly, such as a dictionary.
     case unreadable
 
     public var value: PreferenceValue? {

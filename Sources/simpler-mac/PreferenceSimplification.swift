@@ -112,16 +112,25 @@ final class TurnOffScreenCornersSimplification: PreferenceSimplification {
     override class var spec: PreferenceChangeSpec { .turnOffScreenCorners }
 }
 
+/// "Ask Siri" no longer heads every right-click menu.
+final class HideAskSiriSimplification: PreferenceSimplification {
+    override class var spec: PreferenceChangeSpec { .hideAskSiri }
+}
+
 /// Other apps' preferences through `CFPreferences`, for the current user on any host, which
 /// is where `defaults` and System Settings keep them. The app is not sandboxed, so it may
 /// write another app's domain. Each read synchronizes first, so it sees a change another
-/// process made.
+/// process made. `PreferenceKey.globalDomain` is the global domain, `kCFPreferencesAnyApplication`.
 @MainActor
 final class SystemPreferenceStore: PreferenceStore {
     static let shared = SystemPreferenceStore()
 
+    private func domain(_ key: PreferenceKey) -> CFString {
+        key.domain == PreferenceKey.globalDomain ? kCFPreferencesAnyApplication : key.domain as CFString
+    }
+
     func read(_ key: PreferenceKey) -> PreferenceRead {
-        let domain = key.domain as CFString
+        let domain = domain(key)
         CFPreferencesAppSynchronize(domain)
         guard let value = CFPreferencesCopyAppValue(key.key as CFString, domain) else { return .missing }
         guard let read = PreferenceValue(propertyList: value) else { return .unreadable }
@@ -129,7 +138,7 @@ final class SystemPreferenceStore: PreferenceStore {
     }
 
     func write(_ value: PreferenceValue?, for key: PreferenceKey) {
-        let domain = key.domain as CFString
+        let domain = domain(key)
         CFPreferencesSetAppValue(key.key as CFString, value?.propertyList as CFPropertyList?, domain)
         CFPreferencesAppSynchronize(domain)
     }

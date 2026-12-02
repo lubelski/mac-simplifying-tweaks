@@ -20,8 +20,8 @@ screen by accident. macOS has no setting for that, so it works in three layers:
 3. A window that goes full screen another way, such as from the View menu or a video's full
    screen button, is brought straight back out.
 
-Four more each change a macOS setting that is easy to change by accident and hard to find
-again. Each starts off, says what the macOS feature does, and changes nothing until you turn
+Five more each change a macOS setting that is easy to change by accident, hard to find
+again, or not in System Settings at all. Each starts off, says what the macOS feature does, and changes nothing until you turn
 it on:
 
 - **Keep windows put when you click the desktop**: a click on the desktop picture no longer
@@ -33,13 +33,20 @@ it on:
   `contents-immutable`, `size-immutable`, `position-immutable`). The Dock restarts.
 - **Turn off screen corners**: the four Hot Corners do nothing (`com.apple.dock`
   `wvous-*-corner` and `wvous-*-modifier`). The Dock restarts.
+- **Hide Ask Siri in right-click menus**: on macOS 27 with Siri's AI features on, "Ask Siri"
+  no longer heads every context menu. System Settings has no switch for it. This is a
+  workaround people found, not one Apple supports: it sets the global Apple menu filter
+  (`-g` `NSAppleMenuAllowedItems`) to a list that allows every Apple menu item, so the Apple
+  menu looks the same and macOS stops adding Ask Siri while the filter is set. It shows after
+  logging out and back in, and a macOS update may undo it. It does not hide the floating
+  "Write with Siri" buttons, which would need admin rights.
 
 Turning one off puts back each value it found, and deletes a key that was not set. Those
 values are saved in Simpler Mac's own preferences, so a quit, crash or update in between still
 puts back the right ones. Quitting leaves the settings as they are. If you change one of
 these settings yourself while its switch is on, your change wins: the switch turns itself off
 and puts back the other settings it changed. Stage Manager is the exception, since keeping it
-off is the point of that switch. None of the four needs Accessibility access.
+off is the point of that switch. None of the five needs Accessibility access.
 
 ## What it needs
 
@@ -55,7 +62,7 @@ off is the point of that switch. None of the four needs Accessibility access.
   back showing the green status. The app asks only from that button, never at launch. Until
   then each simplification that needs it, which today is Block full screen, shows as waiting,
   and **Show Me How…**, in the menu bar panel and on that simplification's page in Settings,
-  opens System Access and starts the helper. The other four need no access.
+  opens System Access and starts the helper. The other five need no access.
 
 The menu bar item is the app icon's switch. It shows on (knob at the right, like the icon)
 while at least one simplification is working, and off (a hollow knob at the left) while
@@ -72,6 +79,14 @@ none is, such as while the app waits for access.
   `dyld_info -disassemble /System/Library/Frameworks/AppKit.framework/Versions/C/AppKit` reads
   it from the shared cache. Calls show as stub addresses. A small program that loads AppKit
   and reads the `adrp`/`add` pair at a stub (plus AppKit's slide) gets the selector's name.
+- Each simplification's Settings page renders to
+  `build/renders/settings-simplification-<id>-{light,dark}.png`, and the menu bar panel to
+  `panel-*.png`. `scripts/render-previews.sh` rebuilds the bundle first, so it takes a minute.
+- A sidebar icon taller than the others, such as `contextualmenu.and.cursorarrow`, pushes
+  its row's title below the on or off word. Check the sidebar in the renders after picking
+  a symbol.
+- The setting simplifications' tests are all in `Tests/SimplerMacCoreTests/PreferenceChangerTests.swift`,
+  with an in-memory `FakePreferenceStore`.
 
 ## Build
 
@@ -117,7 +132,8 @@ To add a simplification, write one type that conforms to `Simplification` in a f
 own, and add one line to `SimplificationRegistry`. One that only changes macOS settings is a
 `PreferenceChangeSpec` in `SimplerMacCore` (`SettingSimplifications.swift`) and a three-line
 subclass of `PreferenceSimplification` that names it. `PreferenceChanger` holds its rules, with
-tests against a preference store in memory. Its `SimplificationInfo` gives its name,
+tests against a preference store in memory. A value can be a Boolean, number, string, or
+an array of those, and `PreferenceKey.globalDomain` names the global domain (`defaults -g`). Its `SimplificationInfo` gives its name,
 the short name and SF Symbol its Settings page is listed under, its sentence, explanation,
 optional picture (a case of `SimplificationPicture`, drawn in `SimplificationPictureView`),
 and whether it starts on. Its Settings page and sidebar item come from that, with no other

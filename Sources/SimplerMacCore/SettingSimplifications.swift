@@ -1,12 +1,12 @@
 import Foundation
 
-/// The four simplifications that each change a macOS setting the person could find, if they
-/// knew where to look. Each starts off, so nothing on the Mac changes until the person turns
+/// The simplifications that each change a macOS setting, most of which the person could find,
+/// if they knew where to look. Each starts off, so nothing on the Mac changes until the person turns
 /// it on, and each needs no Accessibility access.
 extension PreferenceChangeSpec {
     /// The order Settings lists them in, after Block full screen.
     public static let all: [PreferenceChangeSpec] = [
-        desktopClickKeepsWindows, keepStageManagerOff, keepDockAsItIs, turnOffScreenCorners,
+        desktopClickKeepsWindows, keepStageManagerOff, keepDockAsItIs, turnOffScreenCorners, hideAskSiri,
     ]
 
     /// Since macOS 14, a click on the desktop picture moves every window off the screen to
@@ -117,6 +117,51 @@ extension PreferenceChangeSpec {
         changedElsewhere: .handBack,
         checkInterval: 5,
         putBackNote: "Turned off screen corners.")
+
+    /// On macOS 27, with Siri's AI features on, "Ask Siri" heads every context menu, and System
+    /// Settings has no switch for just that item. A workaround found by users, not supported
+    /// by Apple: while the global Apple menu filter `NSAppleMenuAllowedItems` is set, macOS
+    /// leaves Ask Siri out of context menus. The list allows every Apple menu item, so that
+    /// menu looks the same. Takes effect after logging out and back in. Deleting the key, which
+    /// turning the switch off does when it was not set before, undoes it.
+    public static let hideAskSiri = PreferenceChangeSpec(
+        info: SimplificationInfo(
+            id: "hide-ask-siri",
+            name: "Hide Ask Siri in right-click menus",
+            shortName: "Ask Siri",
+            symbolName: "filemenu.and.selection",
+            summary: "Takes “Ask Siri” off the top of the menu that opens when you right-click.",
+            explanation: """
+                Before, while Siri was turned on, every menu you opened with a right-click or a \
+                Control-click started with “Ask Siri”, and it was easy to choose it by accident. \
+                Now those menus start with what you came for. The change shows after you log out \
+                and log back in. To have “Ask Siri” back, turn this switch off, then log out and \
+                back in. This is a way around that Apple does not offer, so a macOS update may \
+                bring “Ask Siri” back. The Apple menu, at the top left of the screen, should \
+                look the same as before. If items are missing from it, turn this switch off.
+                """,
+            needsAccessibility: false,
+            isOnByDefault: false),
+        changes: [(PreferenceKey(PreferenceKey.globalDomain, "NSAppleMenuAllowedItems"), .array(allAppleMenuItems))],
+        restartsDock: false,
+        changedElsewhere: .handBack,
+        checkInterval: 5,
+        putBackNote: "Hid Ask Siri in right-click menus.")
+
+    /// Every Apple menu item, so the filter hides none of them: 0, then each item's
+    /// four-character code, in the order of the workaround's published form
+    /// (`defaults write -g NSAppleMenuAllowedItems -array -int 0 -int 1936680564 …`). Which
+    /// code is which item is not documented by Apple.
+    public static let allAppleMenuItems: [PreferenceValue] = [.int(0)] + [
+        "soft", "apwn", "exit", "loca", "lock", "logo", "rlgo", "rcnt",
+        "rrst", "rest", "rsdn", "shut", "slep", "spro", "syss",
+    ].map { .int(fourCharCode($0)) }
+
+    /// A four-character code as the number macOS stores, such as "soft" as 1936680564.
+    public static func fourCharCode(_ code: String) -> Int {
+        precondition(code.utf8.count == 4, "A four-character code has four characters.")
+        return code.utf8.reduce(0) { $0 << 8 | Int($1) }
+    }
 
     public static let windowManager = "com.apple.WindowManager"
     public static let dock = "com.apple.dock"
